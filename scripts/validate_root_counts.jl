@@ -21,10 +21,23 @@ using HomotopyContinuation
 using RandomZooHOI
 
 # ─── configuration ──────────────────────────────────────────────────────────
+# Ranges are CLI-overridable: `julia ... validate_root_counts.jl <n> <d> [K]`
+# where each range is `a` (single int) or `a:b` (Julia UnitRange syntax).
+function _parse_range(s::AbstractString)
+    parts = split(s, ":")
+    if length(parts) == 1
+        v = parse(Int, parts[1]); return v:v
+    elseif length(parts) == 2
+        return parse(Int, parts[1]):parse(Int, parts[2])
+    else
+        throw(ArgumentError("range spec must be 'a' or 'a:b', got $s"))
+    end
+end
+
 const SEED                   = 20260515
-const N_RANGE                = 1:6
-const D_RANGE                = 2:4
-const K                      = 200          # systems per (n, d) cell
+const N_RANGE                = length(ARGS) ≥ 1 ? _parse_range(ARGS[1]) : 1:6
+const D_RANGE                = length(ARGS) ≥ 2 ? _parse_range(ARGS[2]) : 2:4
+const K                      = length(ARGS) ≥ 3 ? parse(Int, ARGS[3])   : 200
 const SE_GATE                = 3.0          # multiples of SE for the pass gate
 const ABS_FALLBACK_THRESHOLD = 0.1          # use absolute tol when prediction < this
 const ABS_FALLBACK_TOL       = 0.10         # absolute slack for tiny-prediction cells
