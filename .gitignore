@@ -1,0 +1,23 @@
+# Julia artifacts
+*.jl.cov
+*.jl.mem
+*.jl.*.cov
+/Manifest.toml
+/Manifest-v*.toml
+deps/deps.jl
+deps/build.log
+
+# Output / scratch
+/tmp/
+/output/*
+!/output/.gitkeep
+*.csv
+*.png
+*.pdf.crdownload
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*~
