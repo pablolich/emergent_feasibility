@@ -40,7 +40,7 @@ include("sampling.jl")
 include("solve.jl")
 include("count.jl")
 
-export sample_kss_system, multinomial_variance
+export sample_kss_system, sample_kss_parametric, multinomial_variance
 export solve_system, all_complex_roots, real_roots, positive_roots
 export count_complex, count_real, count_positive
 export expected_real_roots, expected_positive_roots

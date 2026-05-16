@@ -49,16 +49,40 @@ const OUT_CSV                = joinpath(@__DIR__, "..", "output", "validate_root
 Random.seed!(SEED)
 
 """
-Run K systems for one (n, d) cell. Returns sample means + SEs + raw counts.
+Run K systems for one (n, d) cell. Returns sample means + SEs.
+
+Uses `sample_kss_parametric` to build the System once and then solves
+each of the K coefficient draws via parameter homotopy from a fixed
+generic start. Avoids the O(K) cost of re-compiling the expression
+graph in `sample_kss_system`.
 """
 function sweep_cell(n::Int, d::Int, K::Int)
+    F, σs = sample_kss_parametric(n, d)
+    m_par = length(σs)
+
+    # Generic COMPLEX start, solved once via total-degree. Complex coefficients
+    # keep the homotopy path away from the real discriminant locus — otherwise
+    # straight-line homotopy between two real KSS draws loses paths to
+    # `terminated_step_size_too_small`.
+    p_start = randn(ComplexF64, m_par)
+    R_start = HomotopyContinuation.solve(F;
+                                         target_parameters = p_start,
+                                         start_system      = :total_degree,
+                                         show_progress     = false)
+    sols_start = solutions(R_start)
+
     real_counts     = Vector{Int}(undef, K)
     positive_counts = Vector{Int}(undef, K)
+
+    # K target draws: real KSS coefficients, parameter homotopy from p_start.
     for k in 1:K
-        F = sample_kss_system(n, d)             # uses Random.default_rng()
-        R = solve_system(F)
-        real_counts[k]     = count_real(R;     tol = REAL_TOL)
-        positive_counts[k] = count_positive(R; tol = POSITIVE_TOL)
+        p_k = randn(m_par) .* σs
+        R_k = HomotopyContinuation.solve(F, sols_start;
+                                         start_parameters  = p_start,
+                                         target_parameters = p_k,
+                                         show_progress     = false)
+        real_counts[k]     = count_real(R_k;     tol = REAL_TOL)
+        positive_counts[k] = count_positive(R_k; tol = POSITIVE_TOL)
     end
     return (
         mean_real     = mean(real_counts),
