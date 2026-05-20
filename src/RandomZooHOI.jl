@@ -22,9 +22,11 @@ The package is split into four orthogonal layers:
 
 Public API (re-exported below):
 
-    sample_kss_system, multinomial_variance,
+    sample_kss_system, sample_kss_parametric,
+    multinomial_variance, taylor_variance,
+    sparse_variance, SparseSchedule,
     solve_system, all_complex_roots, real_roots, positive_roots,
-    count_complex, count_real, count_positive,
+    count_complex, count_real, count_positive, prob_feasibility,
     expected_real_roots, expected_positive_roots
 """
 module RandomZooHOI
@@ -40,9 +42,10 @@ include("sampling.jl")
 include("solve.jl")
 include("count.jl")
 
-export sample_kss_system, sample_kss_parametric, multinomial_variance
+export sample_kss_system, sample_kss_parametric, multinomial_variance, taylor_variance
+export sparse_variance, SparseSchedule
 export solve_system, all_complex_roots, real_roots, positive_roots
-export count_complex, count_real, count_positive
+export count_complex, count_real, count_positive, prob_feasibility
 export expected_real_roots, expected_positive_roots
 
 end # module

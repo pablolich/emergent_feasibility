@@ -4,6 +4,20 @@
 # classifiers (mixed sign patterns, stability-filtered equilibria, Pf-style
 # estimators, …) can land here without touching the solver.
 
+# Path-level mirror of `positive_roots`. Used as `stop_early_cb` in
+# `prob_feasibility` so tracking aborts the moment one positive endpoint
+# appears. Only safe when the consumer reduces the result to a Bernoulli
+# `≥ 1` indicator — using it where a count or other statistic is required
+# would silently truncate the per-trial enumeration.
+function _is_positive_path(r; tol::Real = 1e-8)
+    HomotopyContinuation.is_success(r)     || return false
+    HomotopyContinuation.is_finite(r)      || return false
+    HomotopyContinuation.is_nonsingular(r) || return false
+    s = HomotopyContinuation.solution(r)
+    maximum(abs ∘ imag, s) < tol || return false
+    return minimum(real, s) > -tol
+end
+
 """
     count_complex(R::Result) -> Int
 
@@ -39,3 +53,124 @@ count_positive(solve_system(sample_kss_system(2, 3)))
 ```
 """
 count_positive(R::Result; tol::Real = 1e-8) = length(positive_roots(R; tol = tol))
+
+# Wald-SE Bernoulli stats from a vector of positive-root counts.
+function _feasibility_stats(positive_counts::AbstractVector{<:Integer})
+    K = length(positive_counts)
+    K ≥ 1 || throw(ArgumentError("need at least one trial, got K = $K"))
+    n_feasible = count(≥(1), positive_counts)
+    p          = n_feasible / K
+    se         = K > 1 ? sqrt(p * (1 - p) / K) : 0.0
+    return (probability = p, se = se, n_trials = K, n_feasible = n_feasible)
+end
+
+"""
+    prob_feasibility(sample_fn;
+                     trials::Int        = 200,
+                     tol::Real          = 1e-8,
+                     rng::AbstractRNG   = Random.default_rng(),
+                     show_progress::Bool = false)
+        -> (probability, se, n_trials, n_feasible)
+
+Monte Carlo estimate of `P(N_R+ ≥ 1)` for the ensemble defined by
+`sample_fn(rng) -> System`. Sampler-agnostic: any ensemble (KSS, Taylor,
+sparse mask, …) plugs in by passing the matching closure.
+
+Returned `se` is the Wald SE of a Bernoulli proportion.
+
+# Example
+```julia
+prob_feasibility(rng -> sample_kss_system(3, 4; rng); trials = 500)
+prob_feasibility(rng -> sample_kss_system(3, 4; rng,
+                       variance_schedule = taylor_variance); trials = 500)
+```
+"""
+function prob_feasibility(sample_fn;
+                          trials::Int         = 200,
+                          tol::Real           = 1e-8,
+                          rng::AbstractRNG    = Random.default_rng(),
+                          show_progress::Bool = false)
+    trials ≥ 1 || throw(ArgumentError("trials must be ≥ 1, got $trials"))
+    positive_counts = Vector{Int}(undef, trials)
+    for k in 1:trials
+        F = sample_fn(rng)
+        R = solve_system(F; show_progress = show_progress)
+        positive_counts[k] = count_positive(R; tol = tol)
+    end
+    return _feasibility_stats(positive_counts)
+end
+
+"""
+    prob_feasibility(n::Int, d::Int;
+                     variance_schedule = multinomial_variance,
+                     trials::Int      = 200,
+                     tol::Real        = 1e-8,
+                     rng::AbstractRNG = Random.default_rng())
+        -> (probability, se, n_trials, n_feasible)
+
+Fast-path estimate of `P(N_R+ ≥ 1)` for a dense `n`-variable, total-degree-`d`
+ensemble defined by `variance_schedule`. Compiles the parametric system
+once via `sample_kss_parametric`, solves a generic complex start once via
+total-degree, then runs `trials` parameter homotopies. Drastically faster
+than the generic method at fixed `(n, d)`.
+
+The K trials are parallelized via `Threads.@threads`, so launch Julia with
+`-t auto` (or `JULIA_NUM_THREADS=<N>`) to see the speedup. Each per-trial
+solve runs `threading = false` to keep HC.jl from competing for the same
+cores, and `stop_early_cb` aborts tracking as soon as one positive
+endpoint appears (safe here because the consumer only needs `≥ 1`).
+Parameter draws are pre-computed serially so the result is reproducible
+under a fixed `rng` regardless of thread count.
+
+# Example
+```julia
+prob_feasibility(3, 4; trials = 500)                                       # KSS
+prob_feasibility(3, 4; variance_schedule = taylor_variance, trials = 500)  # Taylor
+```
+"""
+function prob_feasibility(n::Int, d::Int;
+                          variance_schedule  = multinomial_variance,
+                          trials::Int        = 200,
+                          tol::Real          = 1e-8,
+                          rng::AbstractRNG   = Random.default_rng())
+    trials ≥ 1 || throw(ArgumentError("trials must be ≥ 1, got $trials"))
+
+    F, σs, p_keep = sample_kss_parametric(n, d; variance_schedule = variance_schedule)
+    m_par = length(σs)
+
+    # Complex start (off the real discriminant) tracked once via total-degree.
+    p_start = randn(rng, ComplexF64, m_par)
+    R_start = HomotopyContinuation.solve(F;
+                                         target_parameters = p_start,
+                                         start_system      = :total_degree,
+                                         show_progress     = false)
+    sols_start = solutions(R_start)
+
+    # Pre-draw all parameter vectors serially so the threaded loop stays
+    # reproducible under a single user-supplied RNG. The mask branch keeps
+    # the dense RNG stream bit-identical when no schedule masks anything.
+    is_dense = all(isone, p_keep)
+    params = is_dense ?
+        [randn(rng, m_par) .* σs                                 for _ in 1:trials] :
+        [(randn(rng, m_par) .* σs) .* (rand(rng, m_par) .< p_keep) for _ in 1:trials]
+
+    indicators = zeros(Int, trials)
+    Threads.@threads for k in 1:trials
+        # HC.jl drops the result when stop_early_cb fires true; capture the
+        # trigger via a Ref so we don't have to read paths back from Result.
+        flag = Ref(false)
+        cb = r -> begin
+            ok = _is_positive_path(r; tol = tol)
+            ok && (flag[] = true)
+            return ok
+        end
+        HomotopyContinuation.solve(F, sols_start;
+                                   start_parameters  = p_start,
+                                   target_parameters = params[k],
+                                   show_progress     = false,
+                                   threading         = false,
+                                   stop_early_cb     = cb)
+        indicators[k] = flag[] ? 1 : 0
+    end
+    return _feasibility_stats(indicators)
+end

@@ -57,7 +57,7 @@ generic start. Avoids the O(K) cost of re-compiling the expression
 graph in `sample_kss_system`.
 """
 function sweep_cell(n::Int, d::Int, K::Int)
-    F, σs = sample_kss_parametric(n, d)
+    F, σs, _ = sample_kss_parametric(n, d)   # dense KSS path: p_keep is all 1.0, ignored.
     m_par = length(σs)
 
     # Generic COMPLEX start, solved once via total-degree. Complex coefficients
@@ -71,24 +71,37 @@ function sweep_cell(n::Int, d::Int, K::Int)
                                          show_progress     = false)
     sols_start = solutions(R_start)
 
+    # Pre-draw K parameter vectors serially from the script-level seeded
+    # global RNG. The threaded loop below touches no RNG, so per-trial
+    # results stay reproducible regardless of thread count.
+    params = [randn(m_par) .* σs for _ in 1:K]
+
     real_counts     = Vector{Int}(undef, K)
     positive_counts = Vector{Int}(undef, K)
 
-    # K target draws: real KSS coefficients, parameter homotopy from p_start.
-    for k in 1:K
-        p_k = randn(m_par) .* σs
+    # K trials in parallel; HC.jl's per-solve threading off to avoid
+    # nesting threads. No `stop_early_cb` here: the script gates on
+    # `E[N_R]` and `E[N_R+]`, both of which need the full per-trial counts.
+    Threads.@threads for k in 1:K
         R_k = HomotopyContinuation.solve(F, sols_start;
                                          start_parameters  = p_start,
-                                         target_parameters = p_k,
-                                         show_progress     = false)
+                                         target_parameters = params[k],
+                                         show_progress     = false,
+                                         threading         = false)
         real_counts[k]     = count_real(R_k;     tol = REAL_TOL)
         positive_counts[k] = count_positive(R_k; tol = POSITIVE_TOL)
     end
+    # Feasibility = P(N_R+ ≥ 1); Wald SE for a Bernoulli proportion.
+    p_feas  = mean(positive_counts .≥ 1)
+    se_feas = K > 1 ? sqrt(p_feas * (1 - p_feas) / K) : 0.0
+
     return (
-        mean_real     = mean(real_counts),
-        mean_positive = mean(positive_counts),
-        se_real       = K > 1 ? std(real_counts)     / sqrt(K) : 0.0,
-        se_positive   = K > 1 ? std(positive_counts) / sqrt(K) : 0.0,
+        mean_real        = mean(real_counts),
+        mean_positive    = mean(positive_counts),
+        feasibility_prob = p_feas,
+        se_real          = K > 1 ? std(real_counts)     / sqrt(K) : 0.0,
+        se_positive      = K > 1 ? std(positive_counts) / sqrt(K) : 0.0,
+        se_feasibility   = se_feas,
     )
 end
 
@@ -136,6 +149,8 @@ function main()
             relative_error_positive  = rel_error(s.mean_positive, pred_pos),
             se_real                  = s.se_real,
             se_positive              = s.se_positive,
+            feasibility_prob         = s.feasibility_prob,
+            se_feasibility           = s.se_feasibility,
             pass_real                = ok_real,
             pass_positive            = ok_pos,
             seconds                  = dt,
