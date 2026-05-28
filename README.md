@@ -34,8 +34,10 @@ root counts have closed forms
     E[N_R ]  =  √d ^ n          (Shub–Smale 1993)
     E[N_R+]  = (√d / 2) ^ n     (orthant symmetry of KSS)
 
-These two identities are the validation gate for the sampler / solver stack
-(`scripts/validate_root_counts.jl`).
+These two identities served as the closed-form gate during development;
+the gating script has since been archived under `scripts/old_scripts/`
+(gitignored — see *Archived scripts* below) and the test suite (`Pkg.test()`)
+is now the primary sanity check.
 
 The remaining ensembles relax KSS along one axis each — variance, sparsity,
 sign, distribution family — and are implemented as **composable wrappers**
@@ -56,30 +58,19 @@ random_zoo_hoi/
 │   ├── solve.jl                   HC.solve wrapper + complex/real/positive filters
 │   ├── count.jl                   counters + prob_feasibility (generic + fast path)
 │   └── analytics.jl               closed-form E[N_R], E[N_R+]
-├── scripts/                       Julia compute, Python figure rendering
-│   ├── validate_root_counts.jl    closed-form gate (E[N_R] / E[N_R+])
-│   ├── variance_structure.jl      Var[T] heatmap CSV
+├── scripts/                       Julia compute + central Python figure
 │   ├── prob_feasibility_cell.jl   per-cell driver for the feasibility sweep
 │   ├── merge_prob_feasibility.jl  aggregate per-chunk CSVs → tidy table
 │   ├── sweep_prob_feasibility.sbatch     SLURM job array (full sweep)
-│   ├── validate_root_counts.sbatch       SLURM wrapper (validation)
-│   ├── feasibility_kss_vs_taylor.jl      legacy KSS-vs-Taylor sweep
-│   ├── bench_prob_feasibility.jl         fast-path microbench
-│   └── make_emergent_feasibility_figure.py   phase-transition figure
+│   ├── make_emergent_feasibility_figure.py   Fig. 1 (phase transition)
+│   └── old_scripts/               archived / non-paper scripts (gitignored)
 ├── figures/scripts/               Python figure renderers (CSV → PDF)
-│   ├── variance_structure.py
-│   ├── feasibility_kss_vs_taylor.py
-│   ├── feasibility_{sparse,truncated,uniform,taylor05}.py
-│   ├── feasibility_relaxations_multipanel.py
-│   ├── obs_vs_pred_and_truncated.py
-│   └── obs_vs_pred_bw.py
+│   ├── obs_vs_pred_and_truncated.py      Fig. 2 (obs-vs-pred + truncated)
+│   └── feasibility_relaxations_multipanel.py   SI Fig. (2×2 relaxations)
 ├── figures/pdfs/                  rendered PDFs (gitignored)
 ├── output/                        Julia-written CSVs
-│   ├── validate_root_counts.csv       committed; feeds the validation figure
-│   ├── variance_structure.csv         committed; feeds the variance heatmap
-│   ├── prob_feasibility.csv           committed; feeds every feasibility figure
-│   ├── feasibility_kss_vs_taylor.csv  committed; legacy KSS-vs-Taylor figure
-│   └── prob_feasibility/              per-chunk CSVs from the sweep (gitignored)
+│   ├── prob_feasibility.csv             committed; merged sweep table (~24 KB)
+│   └── prob_feasibility/                per-chunk CSVs from the sweep (gitignored)
 ├── manuscript/                    main.tex + supplement.tex (+ PDFs)
 ├── notes/                         working notes; cited equation numbers
 └── test/runtests.jl               unit + smoke tests
@@ -99,17 +90,9 @@ julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()'
 # 2. Test suite (fast)
 julia --project=. -e 'using Pkg; Pkg.test()'
 
-# 3. Closed-form validation sweep (default: n=1:6, d=2:4, K=200)
-julia --project=. -t auto scripts/validate_root_counts.jl
-# Custom: julia ... validate_root_counts.jl <n_range> <d_range> [K]
-julia --project=. -t auto scripts/validate_root_counts.jl 1:5 2:3 100
+# 3. Python env for figure rendering
+source .venv/bin/activate     # matplotlib / numpy / pandas only
 ```
-
-`validate_root_counts.jl` writes `output/validate_root_counts.csv` with per-cell
-sample means, predictions, relative errors, standard errors, and pass flags,
-then prints a one-line PASS / FAIL summary. The gate is
-`|sample_mean − prediction| ≤ 3·SE`, with an absolute-tolerance fallback
-where the prediction is below 0.1.
 
 Interactive use:
 
@@ -157,40 +140,30 @@ this explicitly for `truncated ∘ sparse` and `uniform ∘ sparse ∘ truncated
 
 ## Reproducing the figures
 
-The Julia → Python boundary is hard: Julia writes CSVs to `output/`, Python
-reads them and writes PDFs to `figures/pdfs/`. The `.venv/` at the repo
-root holds matplotlib / numpy / pandas; no plotting deps in `Project.toml`,
-and Python never touches the solver.
+The paper uses three figures from this repo:
 
-The four merged CSVs that drive every figure are checked into the repo
-(`output/validate_root_counts.csv`, `output/variance_structure.csv`,
-`output/prob_feasibility.csv`, `output/feasibility_kss_vs_taylor.csv`;
-~36 KB total) so the figures can be regenerated without rerunning any
-Julia compute. The per-chunk CSVs under `output/prob_feasibility/` stay
-gitignored — rerun the sweep + merge step (next section) to recover them.
+| Figure                                              | Renderer                                                  | Reads                                              |
+| --------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------- |
+| `emergent_feasibility.pdf` (main Fig. 1)            | `scripts/make_emergent_feasibility_figure.py`             | `output/prob_feasibility/kss_*.csv` (per-chunk)    |
+| `obs_vs_pred_and_truncated.pdf` (main Fig. 2)       | `figures/scripts/obs_vs_pred_and_truncated.py`            | `output/prob_feasibility.csv` (merged) + `output/prob_feasibility/truncated_*.csv` (per-chunk) |
+| `feasibility_relaxations_multipanel.pdf` (SI)       | `figures/scripts/feasibility_relaxations_multipanel.py`   | `output/prob_feasibility/{ensemble}_*.csv` (per-chunk) |
+
+The Julia → Python boundary is hard: Julia writes CSVs to `output/`, Python
+reads them and writes PDFs to `figures/pdfs/`. No plotting deps in
+`Project.toml`; Python never touches the solver.
+
+The merged sweep table `output/prob_feasibility.csv` (~24 KB) is checked
+into the repo so Fig. 2 panel A can be regenerated with no Julia
+compute. The per-chunk CSVs under `output/prob_feasibility/` are
+**gitignored** and must be regenerated before Fig. 1, Fig. 2 panel B, or
+the SI multipanel can be rendered — run the sweep (next section) and
+then:
 
 ```bash
 source .venv/bin/activate
-
-# Variance-structure heatmap
-julia --project=. scripts/variance_structure.jl
-python figures/scripts/variance_structure.py
-
-# Validation figure (E[N_R] / E[N_R+] vs prediction)
-# (driven by output/validate_root_counts.csv from the validation sweep)
-
-# Per-ensemble feasibility panels (after the sweep populates output/prob_feasibility/)
-python figures/scripts/feasibility_kss_vs_taylor.py
-python figures/scripts/feasibility_sparse.py
-python figures/scripts/feasibility_truncated.py
-python figures/scripts/feasibility_uniform.py
-python figures/scripts/feasibility_taylor05.py
-python figures/scripts/feasibility_relaxations_multipanel.py   # 2×2 summary
-python figures/scripts/obs_vs_pred_bw.py
-python figures/scripts/obs_vs_pred_and_truncated.py
-
-# Central phase-transition figure
 python scripts/make_emergent_feasibility_figure.py
+python figures/scripts/obs_vs_pred_and_truncated.py
+python figures/scripts/feasibility_relaxations_multipanel.py
 ```
 
 ## Feasibility sweep
@@ -229,15 +202,10 @@ aggregates every per-chunk CSV into a single tidy table at
 
 ### SLURM (Midway3)
 
-The sbatch files set `--account=pi-salesina --partition=caslake` for
-UChicago RCC. Edit those if running elsewhere; the validation wrapper
-ships with `--account=pi-CHANGEME` as a placeholder.
+`sweep_prob_feasibility.sbatch` sets `--account=pi-salesina --partition=caslake`
+for UChicago RCC. Edit those if running elsewhere.
 
 ```bash
-# Validation sweep
-sbatch scripts/validate_root_counts.sbatch                # defaults
-sbatch scripts/validate_root_counts.sbatch 1:6 2:4 200    # custom
-
 # Full feasibility sweep: 10080 array tasks, ~3780 effective
 sbatch scripts/sweep_prob_feasibility.sbatch                          # K=1000
 K=2000 CHUNKS_PER_CELL=20 sbatch scripts/sweep_prob_feasibility.sbatch # finer
@@ -247,6 +215,17 @@ julia --project=. scripts/merge_prob_feasibility.jl                   # after
 Re-running is safe — tasks whose per-chunk CSV already exists are skipped.
 Commit `Manifest.toml` (gitignored locally) before SLURM if exact
 reproducibility on the cluster matters.
+
+## Archived scripts
+
+`scripts/old_scripts/` (gitignored) holds scripts that were used during
+development but are not needed to reproduce the paper's figures:
+closed-form validation (`validate_root_counts.jl{,.sbatch}`), the
+variance-structure heatmap (`variance_structure.jl`, `variance_structure.py`),
+the legacy KSS-vs-Taylor sweep, the fast-path microbenchmark, the
+per-ensemble feasibility panels (subsumed by the multipanel SI figure),
+and a B&W variant of the obs-vs-pred scatter. They remain on disk locally
+but are excluded from the published repo.
 
 ## Public API
 

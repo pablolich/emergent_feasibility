@@ -12,15 +12,16 @@ deps/build.log
 /output/*
 !/output/.gitkeep
 *.csv
-# Commit the merged/summary CSVs that feed the figure scripts. Per-chunk
-# files under /output/prob_feasibility/ remain ignored.
-!/output/validate_root_counts.csv
-!/output/variance_structure.csv
+# Commit the merged sweep table (~24 KB) that feeds Fig. 2 panel A. Per-chunk
+# files under /output/prob_feasibility/ remain ignored — regenerate them
+# via the sweep before rendering Fig. 1, Fig. 2 panel B, or the SI multipanel.
 !/output/prob_feasibility.csv
-!/output/feasibility_kss_vs_taylor.csv
 *.png
 *.pdf.crdownload
 /figures/pdfs/
+
+# Scratch / archived scripts not used by the paper
+/scripts/old_scripts/
 
 
 # Editor / OS
