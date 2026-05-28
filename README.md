@@ -148,10 +148,6 @@ The paper uses three figures from this repo:
 | `obs_vs_pred_and_truncated.pdf` (main Fig. 2)       | `figures/scripts/obs_vs_pred_and_truncated.py`            | `output/prob_feasibility.csv` (merged) + `output/prob_feasibility/truncated_*.csv` (per-chunk) |
 | `feasibility_relaxations_multipanel.pdf` (SI)       | `figures/scripts/feasibility_relaxations_multipanel.py`   | `output/prob_feasibility/{ensemble}_*.csv` (per-chunk) |
 
-The Julia → Python boundary is hard: Julia writes CSVs to `output/`, Python
-reads them and writes PDFs to `figures/pdfs/`. No plotting deps in
-`Project.toml`; Python never touches the solver.
-
 Every CSV needed to render the paper's figures is checked into the repo
 (`output/prob_feasibility.csv` + the per-chunk dir `output/prob_feasibility/`,
 ~15 MB total). All three figures can be regenerated without rerunning
@@ -217,17 +213,6 @@ Re-running is safe — tasks whose per-chunk CSV already exists are skipped.
 Commit `Manifest.toml` (gitignored locally) before SLURM if exact
 reproducibility on the cluster matters.
 
-## Archived scripts
-
-`scripts/old_scripts/` (gitignored) holds scripts that were used during
-development but are not needed to reproduce the paper's figures:
-closed-form validation (`validate_root_counts.jl{,.sbatch}`), the
-variance-structure heatmap (`variance_structure.jl`, `variance_structure.py`),
-the legacy KSS-vs-Taylor sweep, the fast-path microbenchmark, the
-per-ensemble feasibility panels (subsumed by the multipanel SI figure),
-and a B&W variant of the obs-vs-pred scatter. They remain on disk locally
-but are excluded from the published repo.
-
 ## Public API
 
 Re-exported from `RandomZooHOI`:
@@ -246,15 +231,3 @@ Re-exported from `RandomZooHOI`:
 
     # Closed-form predictions
     expected_real_roots, expected_positive_roots
-
-## Citation
-
-```
-@misc{lechon-alonso_random_glv_hoi,
-  author = {Lech\'on-Alonso, Pablo},
-  title  = {Random Generalized Lotka-Volterra Systems with Higher-Order
-            Interactions},
-  year   = {2026},
-  note   = {Manuscript in preparation. Repository: random_zoo_hoi.}
-}
-```
