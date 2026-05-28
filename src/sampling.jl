@@ -86,21 +86,41 @@ struct SparseSchedule{B}
     min_masked_order::Int
 end
 
-# 2-arg call returns the base variance (mask lives in `_draw_spec`); keeps
-# diagnostic uses like `sched(d, l)` working.
+# 2-arg call returns the base variance (mask/sign live in `_draw_spec`);
+# keeps diagnostic uses like `sched(d, l)` working — nested wrappers
+# unwind down to the deepest variance callable.
 (s::SparseSchedule)(d::Int, l) = s.base(d, l)
 
-# Dispatch hook: any 2-arg schedule (closures, multinomial_variance,
-# taylor_variance, …) ignores `i`. SparseSchedule consults `i` through
-# `_draw_spec` below.
-@inline _variance_at(sched, d, l, i) = sched(d, l)
+# Per-(i, l) spec quadruple `(σ², p_keep, sgn, dist)`:
+#   σ²       — variance for the coefficient (Gaussian or zero-mean Uniform).
+#   p_keep   — Bernoulli retention probability ∈ [0, 1].
+#   sgn      — sign-restriction flag ∈ {0.0, +1.0, −1.0}:
+#                 0.0  → draw from the full distribution;
+#                ±1.0  → draw sgn · |·|  (truncated to that half-line).
+#   dist     — distribution family ∈ {:gaussian, :uniform}:
+#                :gaussian → coefficient ~ N(0, σ²);
+#                :uniform  → coefficient ~ U(−√(3σ²), +√(3σ²))  (same variance).
+#
+# Wrappers compose recursively: each one overlays exactly one slot
+# and delegates the rest to its base. So variance / sparsity / sign /
+# distribution stack in any order (`TruncatedSchedule(sparse_variance(...))`,
+# `uniform_variance(; base = truncated_variance(...))`, …) without any
+# inner layer's contribution being silently dropped.
 
-# Returns (σ², p_keep) per (i, l). Default p_keep = 1.0 preserves the
-# dense path bit-for-bit. SparseSchedule overrides p_keep for the
-# higher-order block.
-@inline _draw_spec(sched, d, l, i) = (_variance_at(sched, d, l, i), 1.0)
-@inline _draw_spec(sched::SparseSchedule, d, l, i) =
-    (sched.base(d, l), sum(l) ≥ sched.min_masked_order ? sched.p : 1.0)
+# Base case: a bare callable `(d, l) -> σ²` is dense Gaussian.
+@inline _draw_spec(sched, d, l, i) = (sched(d, l), 1.0, 0.0, :gaussian)
+
+# Unit-variance, zero-mean draw for the requested family.
+# Uniform half-width √3 gives Var = (2√3)²/12 = 1, matching randn().
+@inline _unit_draw(rng, dist::Symbol) =
+    dist === :uniform ? (2 * rand(rng) - 1) * sqrt(3.0) : randn(rng)
+
+# Sparse mask: overlay p_keep, delegate σ², sgn, dist to the base.
+@inline function _draw_spec(s::SparseSchedule, d, l, i)
+    σ², _, sgn, dist = _draw_spec(s.base, d, l, i)
+    p_keep = sum(l) ≥ s.min_masked_order ? s.p : 1.0
+    return (σ², p_keep, sgn, dist)
+end
 
 """
     sparse_variance(; p::Real,
@@ -135,6 +155,124 @@ function sparse_variance(; p::Real,
 end
 
 """
+    TruncatedSchedule{B}
+
+Sign-restriction wrapper over a base schedule. Coefficients are drawn
+as `sgn(l) · |N(0, σ²(d, l))|` with `sgn` fixed per multi-index:
+
+    sgn(l) = +1   if |l| = 0      (constant / growth-rate term)
+             −1   if |l| ≥ 1      (interaction / HOI terms)
+
+This maps the polynomial onto the standard GLV competitive form
+`dx_i/dt = x_i (r_i − A x − B x x − …)`: positive intrinsic rate,
+all interaction coefficients negative.
+
+Composes recursively with `SparseSchedule` and any user-supplied
+variance schedule — `_draw_spec` overlays the sign and delegates
+σ² and p_keep to the base. Build via `truncated_variance(; base)`.
+"""
+struct TruncatedSchedule{B}
+    base::B
+end
+
+# 2-arg passthrough so diagnostic uses like `sched(d, l)` keep working
+# under arbitrary nesting.
+(s::TruncatedSchedule)(d::Int, l) = s.base(d, l)
+
+# Truncation: overlay sgn, delegate σ², p_keep, dist to the base.
+@inline function _draw_spec(s::TruncatedSchedule, d, l, i)
+    σ², p_keep, _, dist = _draw_spec(s.base, d, l, i)
+    sgn = iszero(sum(l)) ? +1.0 : -1.0
+    return (σ², p_keep, sgn, dist)
+end
+
+"""
+    truncated_variance(; base = taylor_variance) -> TruncatedSchedule
+
+Build a sign-restricted ("truncated Gaussian") schedule that yields
+purely competitive systems: the constant term is drawn from
+`+|N(0, σ_0²)|`, every higher-order coefficient from `−|N(0, σ_l²)|`.
+
+The default base is `taylor_variance`; pass any 2-arg `(d, l) -> σ²`
+callable or wrapper schedule to swap (e.g. `multinomial_variance`,
+`sparse_variance(; p = 0.3, base = taylor_variance)`).
+
+# Example
+```julia
+# Dense truncated-Taylor (competitive)
+F = sample_kss_system(3, 4; variance_schedule = truncated_variance())
+
+# Truncated-KSS
+F = sample_kss_system(3, 4; variance_schedule = truncated_variance(; base = multinomial_variance))
+
+# Sparse mask on top of the competitive ensemble — both stackings are
+# legal and give the same draw distribution.
+sched = truncated_variance(; base = sparse_variance(; p = 0.3, base = taylor_variance))
+```
+"""
+truncated_variance(; base = taylor_variance) = TruncatedSchedule(base)
+
+"""
+    UniformSchedule{B}
+
+Distribution-family wrapper over a base schedule. Coefficients are
+drawn from a zero-mean Uniform distribution rather than Gaussian,
+scaled to keep `Var(a_l) = σ²(d, l)`:
+
+    a_l  ~  U(−√(3σ²), +√(3σ²))            (sgn = 0)
+    a_l  ~  sgn · |U(0, √(3σ²))|           (sgn = ±1, truncated half-line)
+
+Composes recursively with `SparseSchedule` and `TruncatedSchedule` —
+`_draw_spec` overlays the distribution family and delegates σ², p_keep,
+sgn to the base. Build via `uniform_variance(; base)`.
+"""
+struct UniformSchedule{B}
+    base::B
+end
+
+# 2-arg passthrough so diagnostic uses like `sched(d, l)` keep working
+# under arbitrary nesting.
+(s::UniformSchedule)(d::Int, l) = s.base(d, l)
+
+# Uniform: overlay dist, delegate σ², p_keep, sgn to the base.
+@inline function _draw_spec(s::UniformSchedule, d, l, i)
+    σ², p_keep, sgn, _ = _draw_spec(s.base, d, l, i)
+    return (σ², p_keep, sgn, :uniform)
+end
+
+"""
+    uniform_variance(; base = taylor_variance) -> UniformSchedule
+
+Build a Uniform-distribution wrapper: coefficients are drawn from a
+zero-mean Uniform with the variance dictated by `base(d, l)` rather
+than from a Gaussian. The half-width is `√(3σ²)`, so the Uniform and
+Gaussian ensembles agree on every second moment but differ in tails
+and have bounded support.
+
+The default base is `taylor_variance`; pass any 2-arg `(d, l) -> σ²`
+callable or wrapper schedule (e.g. `multinomial_variance`,
+`sparse_variance(...)`, `truncated_variance(...)`) to swap. Composes
+in any order with the other wrappers.
+
+# Example
+```julia
+# Dense uniform Taylor
+F = sample_kss_system(3, 4; variance_schedule = uniform_variance())
+
+# Uniform KSS
+F = sample_kss_system(3, 4;
+        variance_schedule = uniform_variance(; base = multinomial_variance))
+
+# Sparse uniform truncated-Taylor (competitive, bounded coefficients,
+# Bernoulli HOI mask). All three stackings give the same draw law.
+sched = uniform_variance(;
+    base = truncated_variance(; base = sparse_variance(; p = 0.3,
+                                                       base = taylor_variance)))
+```
+"""
+uniform_variance(; base = taylor_variance) = UniformSchedule(base)
+
+"""
     sample_kss_system(n::Int, d::Int;
                       rng::AbstractRNG = Random.default_rng(),
                       variance_schedule = multinomial_variance) -> System
@@ -166,14 +304,20 @@ function sample_kss_system(n::Int, d::Int;
         acc = Expression(0)
         # iterate every multi-index l with |l| ≤ d
         for k in 0:d, l in multiexponents(n, k)
-            σ², p_keep = _draw_spec(variance_schedule, d, l, i)
+            σ², p_keep, sgn, dist = _draw_spec(variance_schedule, d, l, i)
             σ² ≥ 0 || throw(ArgumentError("variance_schedule returned negative variance $σ² at l = $l"))
             0 ≤ p_keep ≤ 1 || throw(ArgumentError("variance_schedule returned p_keep $p_keep ∉ [0,1] at l = $l, i = $i"))
             # Branch on p_keep == 1.0 so the dense RNG stream is preserved
-            # bit-for-bit (no spurious `rand` draw on the dense path).
-            c = isone(p_keep) ?
-                randn(rng) * sqrt(σ²) :
-                (rand(rng) < p_keep) * randn(rng) * sqrt(σ²)
+            # bit-for-bit (no spurious `rand` draw on the dense path). The
+            # masked branch keeps the prior `rand` → `(unit draw)` order.
+            if isone(p_keep)
+                g = _unit_draw(rng, dist)
+                c = (iszero(sgn) ? g : sgn * abs(g)) * sqrt(σ²)
+            else
+                take = rand(rng) < p_keep
+                g    = _unit_draw(rng, dist)
+                c    = take * (iszero(sgn) ? g : sgn * abs(g)) * sqrt(σ²)
+            end
             iszero(c) && continue           # skip exact zeros (masked / zero-variance entries)
             mono = _monomial(x, l)
             acc += c * mono
@@ -187,32 +331,49 @@ end
 """
     sample_kss_parametric(n::Int, d::Int;
                           variance_schedule = multinomial_variance)
-    -> (F::System, σs::Vector{Float64}, p_keep::Vector{Float64})
+    -> (F::System, σs::Vector{Float64}, p_keep::Vector{Float64},
+        signs::Vector{Float64}, dists::Vector{Symbol})
 
 Build a parametric dense polynomial system once. `F` carries one
-coefficient parameter per (equation, retained monomial) pair; `σs` is
-the matching standard-deviation vector and `p_keep` is the matching
-Bernoulli retention vector (entries in `[0, 1]`; `1.0` for any schedule
-that doesn't mask). Both vectors share the column-major layout: position
-`(m-1)*n + i` holds the spec for equation `i` on retained monomial `m`.
+coefficient parameter per (equation, retained monomial) pair. The four
+returned per-parameter vectors share a column-major layout — position
+`(m-1)*n + i` holds the spec for equation `i` on retained monomial `m`:
+
+- `σs`     — standard deviation of the coefficient's draw.
+- `p_keep` — Bernoulli retention probability (∈ [0, 1]; `1.0` for
+              any schedule without sparsity).
+- `signs`  — sign-restriction flag (`0.0` = unrestricted draw;
+              `±1.0` = truncated to that half-line, i.e. drawn from
+              `sgn · |·|`). `0.0` for any schedule without sign
+              restriction.
+- `dists`  — distribution family (`:gaussian` or `:uniform`). All
+              `:gaussian` for any schedule without `uniform_variance`
+              in the stack.
 
 A monomial is globally dropped only if *every* equation either has
-`σ = 0` or `p_keep = 0` for it.
+`σ = 0` or `p_keep = 0` for it. Sign restrictions never drop a
+parameter.
 
-The fast path consumes `(F, σs, p_keep)` by drawing per-trial parameter
+The fast path consumes the 5-tuple by drawing per-trial parameter
 vectors as
 
-    target_params = (randn(rng, m_par) .* σs) .* (rand(rng, m_par) .< p_keep)
+    g = randn(rng, m_par)                                  # or uniform half-width √3
+    has_trunc && (@. g = ifelse(iszero(signs), g, signs * abs(g)))
+    target_params = (g .* σs) .* (rand(rng, m_par) .< p_keep)   # mask only if sparse
 
-so each Monte Carlo trial gets a fresh Bernoulli mask in addition to
-fresh Gaussian coefficients. When `p_keep` is all ones the mask
-collapses out and the dense KSS draw is recovered bit-identically.
+so each Monte Carlo trial gets fresh coefficients and, for sparse
+schedules, a fresh Bernoulli mask. When `signs` is all zeros,
+`p_keep` is all ones, and `dists` is all `:gaussian`, the dense KSS
+draw is recovered bit-identically.
+
+Old destructures (`F, σs`, `F, σs, p_keep`, `F, σs, p_keep, signs`)
+continue to work — Julia ignores trailing tuple elements.
 
 # Example
 ```julia
-F, σs, p_keep = sample_kss_parametric(3, 2)
-p₀ = (randn(MersenneTwister(0), length(σs)) .* σs) .*
-     (rand(MersenneTwister(0), length(σs)) .< p_keep)
+F, σs, p_keep, signs, dists = sample_kss_parametric(3, 2)
+g  = randn(MersenneTwister(0), length(σs))
+p₀ = (g .* σs) .* (rand(MersenneTwister(0), length(σs)) .< p_keep)
 R₀ = HomotopyContinuation.solve(F; target_parameters = p₀)
 ```
 """
@@ -224,23 +385,35 @@ function sample_kss_parametric(n::Int, d::Int;
     kept_l    = Vector{Vector{Int}}()
     σ_im_keep = Vector{Vector{Float64}}()
     p_im_keep = Vector{Vector{Float64}}()
+    s_im_keep = Vector{Vector{Float64}}()
+    d_im_keep = Vector{Vector{Symbol}}()
     for k in 0:d, l in multiexponents(n, k)
         l_vec = collect(Int, l)
         σs_per_eq = Vector{Float64}(undef, n)
         ps_per_eq = Vector{Float64}(undef, n)
+        ss_per_eq = Vector{Float64}(undef, n)
+        ds_per_eq = Vector{Symbol}(undef, n)
         for i in 1:n
-            σ², p_keep = _draw_spec(variance_schedule, d, l_vec, i)
+            σ², p_keep, sgn, dist = _draw_spec(variance_schedule, d, l_vec, i)
             σ² ≥ 0 || throw(ArgumentError("variance_schedule returned negative variance $σ² at l = $l_vec"))
             0 ≤ p_keep ≤ 1 || throw(ArgumentError("variance_schedule returned p_keep $p_keep ∉ [0,1] at l = $l_vec, i = $i"))
+            sgn ∈ (-1.0, 0.0, +1.0) || throw(ArgumentError("variance_schedule returned sgn $sgn ∉ {-1, 0, +1} at l = $l_vec, i = $i"))
+            dist ∈ (:gaussian, :uniform) || throw(ArgumentError("variance_schedule returned dist $dist ∉ {:gaussian, :uniform} at l = $l_vec, i = $i"))
             σs_per_eq[i] = sqrt(σ²)
             ps_per_eq[i] = p_keep
+            ss_per_eq[i] = sgn
+            ds_per_eq[i] = dist
         end
         # Drop only if every equation either zeroes σ or zeroes p_keep:
         # the monomial cannot contribute to any equation in any draw.
+        # Sign restrictions don't drop — a half-Gaussian still spans
+        # nonzero values.
         all(j -> iszero(σs_per_eq[j]) || iszero(ps_per_eq[j]), 1:n) && continue
         push!(kept_l, l_vec)
         push!(σ_im_keep, σs_per_eq)
         push!(p_im_keep, ps_per_eq)
+        push!(s_im_keep, ss_per_eq)
+        push!(d_im_keep, ds_per_eq)
     end
     M = length(kept_l)
 
@@ -258,7 +431,10 @@ function sample_kss_parametric(n::Int, d::Int;
     # coefficient on retained monomial m.
     σs     = [σ_im_keep[m][i] for m in 1:M for i in 1:n]
     p_keep = [p_im_keep[m][i] for m in 1:M for i in 1:n]
-    return System(polys; variables = collect(x), parameters = vec(a)), σs, p_keep
+    signs  = [s_im_keep[m][i] for m in 1:M for i in 1:n]
+    dists  = [d_im_keep[m][i] for m in 1:M for i in 1:n]
+    return System(polys; variables = collect(x), parameters = vec(a)),
+           σs, p_keep, signs, dists
 end
 
 # build x_1^{l_1} ⋯ x_n^{l_n}; returns Expression(1) when all powers are zero.

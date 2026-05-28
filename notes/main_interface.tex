@@ -1,0 +1,561 @@
+\documentclass[12pt]{article}
+\usepackage{graphicx} % Required for inserting images
+\usepackage{amsmath}
+\usepackage{amssymb}
+\providecommand{\mathbbm}[1]{\mathbb{#1}}
+\usepackage[super, sort&compress, comma]{natbib}
+\bibliographystyle{unsrtnat}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.15}   
+\usepgfplotslibrary{colorbrewer}
+\usepgfplotslibrary{colormaps}
+\pgfplotsset{
+    %colormap={X}{ gray(0cm)=(1); gray(1cm)=(0);},
+    colormap/RdBu,
+    colormap/Spectral,
+}
+\usepackage{xcolor}
+\usepackage{geometry}
+\usepackage{authblk}
+
+%% For comments CUT ON SUBMISSION
+\usepackage{color}
+\usepackage{ulem}
+\newcommand{\as}[1]{{\color{blue} #1}}
+\newcommand{\pl}[1]{{\color{red} #1}}
+\newcommand{\acut}[1]{{\color{blue}\sout{#1}}}
+\newcommand{\pcut}[1]{{\color{red}\sout{#1}}}
+
+\geometry{a4paper,
+ left = 25mm,
+ top = 30mm,
+ right = 25mm, 
+ bottom = 30mm}
+
+ 
+\title{Coexistence of many species in random ecosystems with higher-order interactions}
+\author[1]{Pablo Lechon-Alonso}
+\affil[1]{Department of Ecology \& Evolution, University of Chicago, Chicago, IL, USA}
+\date{May 2023}
+
+\begin{document}
+
+\maketitle
+\begin{abstract}
+
+Coexistence is difficult to achieve in current models of ecological communities: it only occurs under restrictive conditions on the model parameters. As a result, when the parameters are chosen at random, the probability of $n$ species coexistence is vanishingly small. For example, in a Generalized Lotka-Volterra model, the probability that the community can attain a positive (feasible) equilibrium---a necessary condition for coexistence---  when sampling parameters at random is exactly $1/2^n$. That is, equilibrium feasibility is unlikely at high diversity. These theoretical predictions contrast the real world, where most communities are enormously diverse. In Lotka-Volterra and similar models, species interact in pairs. Here we relax the pairwise assumption, allowing for three-way, four-way, etc., interactions between species. Subject to higher-order interactions (HOI's), the number of possible equilibria grows exponentially with the number of species. Even when parameters are chosen at random, the sheer multitude of possible equilibria overwhelms the vanishing probability that any individual equilibrium supports all $n$ species, thereby reversing our expectation. Once we reach a critical order of interaction, the probability that at least one of the equilibria is feasible is increasing, rather than decreasing, with the number of species. That is, we observe a phase transition from vanishing feasibility to emergent feasibility beyond a critical amount of ecological complexity.
+\textit{Comment on biologically realistic parameterizations}
+\end{abstract}
+
+
+\section{Introduction}
+Ecological research has traditionally considered the species pair as the unit of study in its quest to explain the high diversity found in nature. Consequently, much of the intuition that ecologists have about coexistence of many species derives from the study of pairwise models, the Generalized Lotka-Volterra (GLV) model being a prominent example. Often, these models are parameterized at random, in the hope that a few statistics will suffice to explain (or rule out) collective phenomena such as coexistence \citep{barbier_fingerprints_2021}. Randomly parametrized pairwise models tend to share a common property: they are very unlikely to exhibit equilibria at high diversity where all species are at positive abundances \citep{nattrass_quantifying_2012, 
+stone_google_2016, saavedra_structural_2017, 
+grilli_feasibility_2017, 
+song_will_2018,
+dougoud_feasibility_2018, 
+stone_feasibility_2018, servan_coexistence_2018, bizeul_positive_2021, detto_maintenance_2022, aparicio_feasibility_2023, liu_feasibility_2023} (feasible equilibria). That is, the feasibility of these models is easily destroyed by adding species because random models lack the ecological mechanisms (such as self-regulation,
+positive intrinsic growth rates, predator-prey interactions, etc) that prevent extinctions.
+
+Species interactions often involve complexities that cannot be captured through the lens of the species pair -- spatial and structural complexity \citep{danielson_communities_1991, crowder_habitat_1982, iacopini_not_2023}, behavior switching \citep{wilbur_competition_1972, beckerman_experimental_1997, peacor_contribution_2001, trussell_field_2002}, habitat modification \citep{mickalide_higher-order_2019, kelsic_counteraction_2015}, non-linearities in prey consumption \citep{lai_non-additive_2022, grenney_theoretical_1973}, evolution \citep{vetsigian_diverse_2017}, etc. For example, Namibian lionesses hunt in packs and employ the flush-and-ambush technique \citep{stander_cooperative_1992}. Some lie in ambush while others flush out the prey from the flanks and drive them toward the ones waiting in ambush. This technique needs more than two species to be successful. On a smaller scale \citep{mickalide_higher-order_2019}, while the bacterium \textit{Escherichia coli }can successfully invade cultures of \textit{Chlamydomonas reinhardtii} as well as cultures of \textit{Tetrahymena thermophila}, it is unable to invade a coculture of the alga and the ciliate. This is due to \textit{C. reinhardtii }inhibition of \textit{E. coli }aggregation specifically in the presence of \textit{T. thermophila}, which renders the bacterium vulnerable to predation \citep{kelsic_counteraction_2015}.
+
+Interactions shaped by this plethora of mechanisms are better understood through the lens of Higer-Order Interactions (HOI's). These assume that the interaction between two species is affected by a third (three-way interactions), which in turn is affected by a fourth (four-way interactions), and so on. Although their existence and relevance were initially debated \citep{wilbur_competition_1972, neill_community_1974, abrams_arguments_1983, vandermeer_further_1981, vandermeer_competitive_1969, pomerantz_higher_1981, worthen_higher-order_1991}, HOI's were soon recognized \citep{wootton_indirect_1992}. HOI's are now an active area of research in both experimental \citep{aschehoug_diversity_2015, kelsic_counteraction_2015, mayfield_higher-order_2017, momeni_lotka-volterra_2017, terry_interaction_2019, mickalide_higher-order_2019, sanchez-gorostiaga_high-order_2019, sundarraman_higher-order_2020, xiao_higher-order_2020, li_beyond_2021, lai_non-additive_2022, barbosa_experimental_2023, fox_existence_2023} and, to a lesser extent, theoretical \citep{bairey_high-order_2016, grilli_higher-order_2017, aladwani_is_2019, aladwani_ecological_2020, gibbs_coexistence_2022} ecology.
+
+William Donald Hamilton stated that ``The theory of many-person games may seem to stand to that of two-person games in the relation of sea-sickness to a headache". The theory of  HOI's (equivalent of many-person games in ecology) shares the same curse \cite{kleinhesselink_detecting_2022}. Even writing the explicit steady state solutions of  systems with HOIs is mathematically impossible in general, hindering the standard first step in analysis \citep{abel_memoire_1824}.  As such, very little is known about the feasibility of ecological models with simple (three-way) HOI's, let alone generalized HOI's of arbitrary order. Existing results are confined to systems with three, or (rarely) four-way interactions, analyzed using mathematical heuristics \citep{gibbs_coexistence_2022}, via computer simulations \citep{bairey_high-order_2016}, or reduction to effective pairwise interactions \citep{grilli_higher-order_2017}.
+
+AlAdwani and Saavedra have contributed the first breakthroughs on feasibility of models with generalized HOI's \citep{ aladwani_is_2019,  aladwani_ecological_2020, aladwani_feasibility_2022}. They have shown numerically that the probability that an ecological system has a feasible equilibrium increases with the order of the interactions \citep{aladwani_ecological_2020}. However, the behavior of the probability of feasibility as a function of diversity remains unknown. Moreover, recent work \cite{noauthor_random_nodate} shows a random replicator equation can be mapped to a well-studied family of random polynomials (Kostlan–Shub–Smale, KSS), letting one count game equilibria by counting polynomial zeros. We use the standard equivalence between replicator and Generalized Lotka–Volterra (GLV) dynamics \cite{hofbauer_evolutionary_1998} to carry that mapping over to GLV with higher-order interactions (HOIs). This puts GLV+HOIs in the same KSS framework and lets us import those counting results to ecology. The key new insight is a qualitative transition: beyond a critical interaction order, the probability that a fully feasible coexistence equilibrium exists increases with species richness. That is, we observe a phase transition from vanishing feasibility to emergent feasibility beyond a critical amount of ecological complexity. —i.e., feasibility becomes emergent at high diversity.
+\textit{Make a reference to more realistic models of HOIs}
+
+\section{Model}
+Consider the class of GLV models with $n$ species engaging in interactions of arbitrary order \citep{vandermeer_competitive_1969}. For pairwise interactions, the abundance dynamics of species $i$ obey the classical GLV model,
+%
+\begin{equation}
+    \dot{x}_i = x_i\left(r_i + \sum_{j} A_{ij}x_{j}\right) \nonumber,
+\end{equation}
+%
+We can rewrite this model in a more compact form, by considering that species $i$ interacts with the environment at order zero. That is, we treat the environment as a species with constant abundance $\Tilde{x}_{n+1}  = 1$ such that we can write
+%
+\begin{align}
+    \dot{x_i} &= x_i\left(r_i\Tilde{x}_{n+1} + \sum_{j=1}^n A_{ij}\Tilde{x}_j \right) \label{eq:before_compact}\\
+    \dot{x_i} &= x_i\sum_{j = 1}^{n+1}T_{ij}\Tilde{x}_i, \label{eq:compact_glv}
+\end{align}
+%
+where 
+%
+\begin{equation*}
+    T = \begin{pmatrix}
+            A_{11} & \dots & A_{1n} & r_1 \\
+            \vdots & \ddots & \vdots & \vdots \\
+            A_{n1}  & \dots & A_{nn} & r_n 
+        \end{pmatrix} 
+        \quad
+    \Tilde{x} = \begin{pmatrix}
+            x_1 \\
+            \vdots \\
+            x_n \\
+            1
+        \end{pmatrix}.
+\end{equation*}
+%
+As such, Eq. \ref{eq:compact_glv} encodes interactions of first and second order. First order interactions (growth rates $r_i$) of species $i$ with the environment appear when the index $j$ takes the value $n+1$ (see Eq. \ref{eq:before_compact}). Rewriting this model in such way allows us to incorporate interactions of arbitrary order seamlessly. For example, the extension of Eq. \ref{eq:compact_glv} including three-way interactions reads
+\begin{equation}\label{eq:compactglvhoi2}
+    \dot{x_i} = x_i\sum_{jk}^{n+1}T_{ijk}\Tilde{x}_i\Tilde{x}_k,
+\end{equation}
+where $T$ is a $3^{rd}$ order tensor encoding all the interactions of the system. To account for generalized HOIs of order $d+1$, we simply write
+\begin{equation}
+    \dot{x_i} = x_i\sum_{j_1 \dots j_d}^{n+1}T_{ij_1\dots j_d}\Tilde{x}_{j_1}\dots \Tilde{x}_{j_d},
+    \label{eq:generalized_compact_glv_hois}
+\end{equation}
+where $T$ is now a $d+1^{th}$ order tensor. Note that every index $j_1$, ..., $j_d$ runs from 1 to $n+1$, and the $n+1$-th component of the vector $\Tilde{x}$ is always 1. As such, this equation models systems with species interacting at varying levels of complexity, from monadic interactions with the environment, dyadic interactions between pairs of species, triadic interactions, and so on, up to interactions where species $i$ interacts with $d$ other species at a time.
+
+In line with previous work \cite{noauthor_random_nodate}, and a long tradition in modelling large ecosystems, we model species interactions as a random tensor. We make three different assumptions about the random structure. To make progress analytically, we first sample each entry of $T$ from a standard gaussian random variable, i.e., $T_{ij_1\dots j_d} \sim N(0, 1)$. To probe the generality of our results in ecologically relevant scenarios, we sample $T$ in two additional ways. First, the coefficients of T decay with interaction order. Second, we sample sparse $T$.
+
+\section{Higher-order interactions promote feasibility} Next, we attempt finding all the equilibria with positive abundances (feasible equilibria). This amounts to solving a system of $n$ polynomials of degree $d$ with random coefficients. When $d=1$ (Eq. \ref{eq:compact_glv}), the system is linear, so its solution can be easily obtained analytically. On the contrary, for larger $n$ and $d$ it is impossible to write the solution explicitly \citep{stewart_galois_1998}, so the direct approach to study feasibility is not available. To sidestep this difficulty, we first show—in parallel with recent work on many-person replicator games—that, under the parametrization in Sec. \ref{sec:methods}, our system falls within the well-studied Kostlan–Shub–Smale (KSS) class of random polynomial systems \citep{kostlan_distribution_1993, shub_complexity_1993, shub_complexity_1993-1, edelman_how_1995, azais_roots_2004, wschebor_kostlanshubsmale_2005, dalmao_asymptotic_2015, armentano_asymptotic_2018, duong_random_2023}. By proving equivalence, we use KSS as a periscope: we look at zeros in the polynomial model and make analytical statements about the feasibility landscape of GLV+HOIs.
+
+How many feasible equilibria do we expect to find? A well-known result in algebra states that a system of $n$ polynomials of degree $d$ has up to $N = d^n$ (complex) solutions \citep{bezout_theorie_1779} (see Fig. \ref{fig:number_of_roots}). For our class of random models, a result from random polynomial theory \citep{shub_complexity_1993} states that among these $d^n$ solutions, the expected number of real solutions, $\mathbbm E[N^{\mathbbm R}]$ is (see Fig. \ref{fig:number_of_roots})
+%
+\begin{figure}
+    \centering
+    \begin{tikzpicture}
+    \definecolor{spectral_red}{RGB}{215,25,28}
+    \definecolor{spectral_orange}{RGB}{253,174,97}
+    \definecolor{spectral_yellow}{RGB}{255,255,191}
+    \definecolor{spectral_green}{RGB}{171,221,164}
+    \definecolor{spectral_blue}{RGB}{94,79,162}
+    \definecolor{spectral_wine}{RGB}{158,1,66}
+        \begin{semilogyaxis}[
+            enlarge x limits=0.05,
+            enlarge y limits=0.05,
+            xmin=1,
+            xmax=8,
+            ymin =1e-1, 
+            ymax = 1000,
+            title= Complex,
+            ytick={0.1, 1, 10, 10^2, 1000},
+            yticklabels={$10^{-1}$, $10^0$, $10^1$, $10^2$, $10^3$},
+            every y tick label/.append style={font=\small},
+            colormap={reverse Spectral}{
+                indices of colormap={
+                    \pgfplotscolormaplastindexof{Spectral},...,0 of Spectral}
+            },
+            xlabel = {\color{white}{Diversity $n$}},
+            ylabel = {Roots},
+            minor tick style={draw=none},
+            width = 0.36\textwidth,
+            height = 0.34\textwidth]
+            \addplot [smooth,
+            very thick,
+            spectral_blue,
+            domain=0:9]
+            {(1^x)};
+            \addplot [smooth,
+            spectral_green,
+            very thick,
+            domain=0:9]
+            {(2^x)};
+            \addplot [smooth,
+            spectral_yellow!80!orange,
+            very thick,
+            domain=0:9]
+            {(3^x)};
+            \addplot [smooth,
+            spectral_orange,
+            very thick,
+            domain=0:9]
+            {(4^x)};
+            \addplot [smooth,
+            spectral_red,
+            very thick,
+            domain=0:9]
+            {(5^x)};
+            \addplot [smooth,
+            spectral_wine,
+            very thick,
+            domain=0:9]
+            {(6^x)};
+        \end{semilogyaxis}
+    \end{tikzpicture} 
+    \begin{tikzpicture}
+    \definecolor{spectral_red}{RGB}{215,25,28}
+    \definecolor{spectral_orange}{RGB}{253,174,97}
+    \definecolor{spectral_yellow}{RGB}{255,255,191}
+    \definecolor{spectral_green}{RGB}{171,221,164}
+    \definecolor{spectral_blue}{RGB}{94,79,162}
+    \definecolor{spectral_wine}{RGB}{158,1,66}
+        \begin{semilogyaxis}[
+            enlarge x limits=0.05,
+            enlarge y limits=0.05,
+            xmin=1,
+            xmax=8,
+            ymin = 1e-1,
+            ymax = 1000,
+            yticklabels={,,},
+            colormap={reverse Spectral}{
+                indices of colormap={
+                    \pgfplotscolormaplastindexof{Spectral},...,0 of Spectral}
+            },
+            xlabel = {System dimension},
+            %ylabel = {Real roots},
+            title = Real,
+            y label style={at={(axis description cs:-0.01,.5)}},
+            minor tick style={draw=none},
+            width = 0.36\textwidth, 
+            height = 0.34\textwidth]
+            \addplot [smooth,
+            very thick,
+            spectral_blue,
+            domain=0:9]
+            {sqrt(1^x)};
+            \addplot [smooth,
+            spectral_green,
+            very thick,
+            domain=0:9]
+            {sqrt(2^x)};
+            \addplot [smooth,
+            spectral_yellow!80!orange,
+            very thick,
+            domain=0:9]
+            {sqrt(3^x)};
+            \addplot [smooth,
+            spectral_orange,
+            very thick,
+            domain=0:9]
+            {sqrt(4^x)};
+            \addplot [smooth,
+            spectral_red,
+            thick,
+            domain=0:9]
+            {sqrt(5^x)};
+            \addplot [smooth,
+            spectral_wine,
+            very thick,
+            domain=0:9]
+            {sqrt(6^x)};
+        \end{semilogyaxis}
+    \end{tikzpicture} 
+    \begin{tikzpicture}
+        \definecolor{spectral_red}{RGB}{215,25,28}
+        \definecolor{spectral_orange}{RGB}{253,174,97}
+        \definecolor{spectral_yellow}{RGB}{255,255,191}
+        \definecolor{spectral_green}{RGB}{171,221,164}
+        \definecolor{spectral_blue}{RGB}{94,79,162}
+        \definecolor{spectral_wine}{RGB}{158,1,66}
+        \begin{semilogyaxis}[domain = 1:8,
+            enlarge x limits=0.05,
+            enlarge y limits=0.05,
+            xmin = 1, 
+            xmax=8,
+            ymin =1e-1, 
+            ymax = 1e3,
+            yticklabels={,,},
+            minor tick style={draw=none}, 
+            colormap={reverse Spectral}{
+                indices of colormap={
+                    \pgfplotscolormaplastindexof{Spectral},...,0 of Spectral}
+            },
+            colorbar sampled,
+            colorbar style={title=$d$,
+                            xshift=-0.1cm,
+                            samples = 7,
+                            ytick={0.08, 0.58, 0.92}, %2.25, 3.08333, 3.916, 4.75
+                            yticklabels={\textcolor{white}{1},
+                            \textcolor{black}{4},
+                            \textcolor{white}{6}},
+                            yticklabel shift={-0.5cm}
+                            },
+            xlabel = {\color{white}{Diversity $n$}},
+            %ylabel = {Positive roots},
+            title = Positive,
+            y label style={at={(axis description cs:-0.01,.5)}},
+            width = 0.36\textwidth, 
+            height = 0.34\textwidth]
+            \addplot [smooth,
+            spectral_blue,
+            domain=0:9,
+            very thick]
+            {1/2^x*sqrt(1^x)};
+            \addplot [smooth,
+            spectral_green,
+            domain=0:9,
+            very thick]
+            {1/2^x*sqrt(2^x)};
+            \addplot [smooth,
+            spectral_yellow!80!orange,
+            domain=0:9,
+            very thick]
+            {1/2^x*sqrt(3^x)};
+            \addplot [smooth,
+            spectral_orange,
+            domain=0:9,
+            very thick]
+            {1/2^x*sqrt(4^x)};
+            \addplot [smooth,
+            spectral_red,
+            domain=0:9,
+            very thick]
+            {1/2^x* sqrt(5^x)};
+            \addplot [smooth,
+            spectral_wine,
+            domain=0:9,
+            very thick]
+            {1/2^x* sqrt(6^x)};
+            %\addplot[
+            %only marks,
+            %scatter,
+            %mark size=2pt,
+            %point meta=explicit]
+            %table[x = n, y=npos_av, meta=d]
+            %{plot_data/exp_eq_pos.dat};
+        \end{semilogyaxis}
+    \end{tikzpicture}
+    \caption{\textbf{Number of complex, real and positive roots of KSS system.} Number of complex roots, ($N$, panel \textbf{A}), and expected number of real ($\mathbbm E[N^{\mathbbm R}]$, panel \textbf{B}) and positive ($\mathbbm E[N^{\mathbbm R^+}]$, panel \textbf{C}) roots, as a function of system dimension ($n$) for different system degrees ($d$, colors). The number of positive and real roots are monotonically increasing in $n$ and $d$. However, the expected number of positive roots switches from decreasing in $n$ to increasing in $n$ beyond a critical system degree $d=4$.}
+    \label{fig:number_of_roots}
+\end{figure}
+%
+\begin{equation}\label{eq:shub_result}
+    \mathbbm E[N^{\mathbbm R}] = \sqrt{d^n}.
+\end{equation}
+%
+However, we are interested in the expected number of positive roots (feasible equilibria), $N^{\mathbbm R^+}$. The expected number of positive real roots equals the expected number of real roots times the probability that any specific real root has all positive entries, $(1/2)^n$ (See Methods \ref{sec:symmetry_argument}). Thus
+\begin{equation}\label{eq:expected_number_positive_roots}
+    \mathbbm E[N^{{\mathbbm R}^+}] = \left(\frac{\sqrt{d}}{2}\right)^n.
+\end{equation}
+%
+
+Notice that both $N$ and $\mathbbm E[N^{\mathbbm R}]$ are monotonically increasing in $d$ and $n$, but $\mathbbm E[N^{\mathbbm R^+}]$ is not (see Fig.  \ref{fig:number_of_roots}). That is, the expected number of feasible equilibria is a decreasing function of $n$ when $d < 4$, while it is increasing in $n$ when $d > 4$ (see Fig. \ref{fig:number_of_roots}).
+
+Ecosystems in the real world, only realize one of the equilibria in Eq. \ref{eq:expected_number_positive_roots}. Thus, a more ecologically relevant question is: what is the probability of having \textit{at least one} feasible equilibrium? We can write a first order approximation to this probability analytically (see Sec. \ref{sec:methods}) as
+%
+\begin{equation}
+    P_f \approx 1 - \left(1-\frac{1}{2^n}\right)^{d^{n/2}}.
+    \label{eq:approx_probability_feasibility}
+\end{equation}
+%
+This equation inherits the behavior of Eq. \ref{eq:expected_number_positive_roots}. First, we recover the monotonic increase of $P_f$ in the limit of large $d$ reported recently \citep{aladwani_ecological_2020} (Fig. \ref{fig:emergent_feasibility}\textbf{A}). This increase is not just an approximate statement that follows from Eq. \ref{eq:approx_probability_feasibility}. In fact, we prove (see Sec. \ref{sec:methods}) that $P_f \rightarrow 1$ as $d \rightarrow \infty$, for all $n$. Second, consider the more ecologically relevant limit; large $n$. For $d=1$, we recover previous results \citep{servan_coexistence_2018} showing that $P_f$ decays exponentially in the number of species (blue line in Fig. \ref{fig:emergent_feasibility}\textbf{A}). This behavior persists for $d=2$ and 3 (green and yellow lines in Fig. \ref{fig:emergent_feasibility}\textbf{A}), but reverses for $d>3$. That is, $P_f$ does not vanish for large $n$ when the interaction order is 4, and quickly converges to 1 for $d>4$ (see Fig \ref{fig:emergent_feasibility}\textbf{A}). Numerical simulations (Fig. \ref{fig:emergent_feasibility}\textbf{A}, points) closely track the approximation in Eq. \ref{eq:approx_probability_feasibility}. A diversity-interaction order phase diagram of $P_f$ is shown in Fig. \ref{fig:emergent_feasibility}\textbf{B}. This figure clearly highlights the two regimes of our model: one where feasibility is destroyed by adding species ; and one where feasibility emerges when adding species. The dashed line at $d=4$ delineates the two regimes.
+
+\begin{figure}
+    \centering
+    \begin{tikzpicture}
+        \definecolor{spectral_red}{RGB}{215,25,28}
+        \definecolor{spectral_orange}{RGB}{253,174,97}
+        \definecolor{spectral_yellow}{RGB}{255,255,191}
+        \definecolor{spectral_green}{RGB}{171,221,164}
+        \definecolor{spectral_blue}{RGB}{94,79,162}
+        \definecolor{spectral_wine}{RGB}{158,1,66}
+        %\hspace{5mm}
+        \begin{axis}[
+            colormap={reverse Spectral}{
+                indices of colormap={
+                    \pgfplotscolormaplastindexof{Spectral},...,0 of Spectral}
+            },
+            colorbar sampled,
+            colorbar style={title=$d$,
+                            xshift=-0.1cm,
+                            samples = 7,
+                            ytick={1.416, 3.916, 5.58333}, %2.25, 3.08333, 3.916, 4.75
+                            yticklabels={\textcolor{white}{1},
+                            \textcolor{black}{4},
+                            \textcolor{white}{6}},
+                            yticklabel shift={-0.5cm}
+                            },
+            xmin=1,
+            xmax=8,
+            enlarge x limits = 0.05,
+            enlarge y limits = 0.05,
+            xlabel = {Diversity},
+            ylabel = {Probability of feasibility},
+            width = 0.44\textwidth]
+            %height = 0.41\textwidth]
+            \addplot [smooth,
+            spectral_blue, 
+            very thick,
+            domain=0:9]
+            {1-(1-1/2^x)};
+            \addplot [smooth,
+            spectral_green, 
+            very thick,
+            domain=0:9]
+            {1-(1-1/2^x)^(2^(x/2))};
+            \addplot [smooth,
+            spectral_yellow!80!olive, 
+            very thick,
+            domain=0:9]
+            {1-(1-1/2^x)^(3^(x/2))};
+            \addplot [smooth,
+            spectral_orange, 
+            very thick,
+            domain=0:9]
+            {1-(1-1/2^x)^(4^(x/2))};
+            \addplot [smooth,
+            spectral_red, 
+            very thick,
+            domain=0:9]
+            {1-(1-1/2^x)^(5^(x/2))};
+            \addplot [smooth,
+            spectral_wine, 
+            very thick,
+            domain=0:9]
+            {1-(1-1/2^x)^(6^(x/2))};
+            \addplot [
+            only marks,
+            scatter,
+            mark size=2pt,
+            point meta=explicit]
+            table[x = n, y=pfeas, meta=d]
+            {parameter_sweeps/pfeas_sims_merged.dat};
+        \end{axis}
+    \end{tikzpicture}
+    \begin{tikzpicture}
+        \begin{axis}[
+            view={0}{90},
+            domain=1:8,
+            y domain=1:6.5,
+            %colormap/RdBu,
+            colormap={reverse RdBu}{
+                indices of colormap={
+                    \pgfplotscolormaplastindexof{RdBu},...,0 of RdBu}
+            },
+            colorbar,
+            colorbar style={title=$P_f$,
+                            xshift=-0.31cm,
+                            ytick={0.062,0.5,0.99},
+                            yticklabels={0,0.5,1}},
+            %enlarge x limits,
+            %enlarge y limits,
+            xlabel = {Diversity},
+            ylabel = {Interaction order},
+            ytick = {1,2,3,4,5,6},
+            width = 0.44\textwidth]
+            %height = 0.41\textwidth]
+            \addplot3 [
+                surf, 
+                shader = interp,
+                %contour gnuplot={number=9},
+                %thick
+            ] %{1-exp((y^(x/2)*ln((1-1/2^x))))};
+            {1-(1-1/2^x)^(y^(x/2))};
+            \node[white] at (axis cs: 5.5,5.5) {Emergent feasibility};
+            \node[white] at (axis cs: 5.5,2) {Vanishing feasibility};
+            %\addplot3 [
+            % contour gnuplot={
+            %    draw color=gray,
+            %    levels={0.5},
+            %    handler/.style=smooth,
+            %    labels=true},
+        %] {1-(1-1/2^x)^(y^(x/2))}; 
+            \addplot[dashed, very thick, black]{4};
+        \end{axis}
+    \end{tikzpicture}
+    \caption{\textbf{Feasibility arises in large random ecosystems with HOI's.} (\textbf{A}) Probability of feasibility ($P_f$, Eq. \ref{eq:approx_probability_feasibility}) as a function of diversity $n$, for different values of interaction orders $d$ (colors). $P_f$ decreases exponentially with $n$ for $d<4$, but quickly converges to 1 for $d>4$. Numerical estimates of $P_f$ (points) confirm the good quality of the analytical approximation in Eq. \ref{eq:approx_probability_feasibility}. (\textbf{B}) Phase diagram of $P_f$ (computed from Eq. \ref{eq:approx_probability_feasibility}) as a function of $n$ and $d$. The critical interaction order beyond which feasibility arises is marked with a dashed line.}
+    \label{fig:emergent_feasibility}
+\end{figure}
+
+\section{Feasibility emerges in ecologically  motivated HOIs}
+
+\section{Discussion}\label{sec:discussion}
+
+Feasibility is a necessary condition for coexistence \citep{roberts_stability_1974, gilpin_stability_1975, song_will_2018, liu_feasibility_2023}. As such, the results presented here constitute a starting point for more theory of complex ecosystems to be developed. These results build directly on the equivalence between KSS and multiple player replicator games derived recently \cite{noauthor_random_nodate}. From there, we extend their ideas to ecological models, and find surprising results. Specifically, we analytically delineate two regimes attainable by random ecological models with HOI's: one where high diversity quickly erases feasibility; and another one where the complexity introduced by HOI's promotes widespread feasibility at high diversity. Notably, transitioning from one regime to another only requires a moderate amount of HOI's. 
+
+Feasibility is not a sufficient condition for coexistence; stability is also required. More work is needed to elucidate stability criteria for models with HOI's. However, the results here suggest that the parameter restrictions yielding stable coexistence equilibria will be in general less restrictive in models with HOI's, since feasibility is easier to achieve. Ideas from random polynomial theory can help us understand ecosystems with higher-order interactions—much like random matrix theory has guided thinking about pairwise systems \citep{may_will_1972, allesina_stability_2012, grilli_feasibility_2017, liu_feasibility_2023}. Pushing further on the random-polynomial side should yield new, useful insights for complex ecosystems \citep{sommese_numerical_2005}.
+
+In this case, we gained analytical tractability by sampling all the coefficients of the GLV from a standard normal distribution. This assumption resulted in a variance structure lacking biological interpretability. However, it provided us with a formula revealing why we see widespread feasibility: because the number of equilibria of an ecosystem increases exponentially with diversity beyond a critical level of complexity. This property is not specific to the random structure we used, but general for any system of polynomials of high degree. More work is needed to verify if emergent feasibility also occurs when HOI parameterizations with more biological realism are assumed. For example, when the magnitude of the GLV coefficients in Eq. \ref{eq:glv_HOI's} decreases with interaction order (a trend that arises when we Taylor expand any non-linear population dynamics model \cite{letten_mechanistic_2019}), or when we assume sparsity in the coefficients \cite{terry_impact_2025}.
+
+Detecting the existence and importance of HOI's in real ecosystems remains an active research problem \citep{letten_mechanistic_2019, kleinhesselink_detecting_2022} (but see \citep{barbosa_experimental_2023}), making it hard to interpret how the results presented here translate to a real-world scenario. However, here we are not trying to find a specific, interpretable ecological force causing coexistence. Rather, we show that feasibility emerges without imposing any ecological mechanism or parameter fine tuning; moderate complexity suffices, offering another explanation for why diverse communities are the rule rather than the exception in the natural world.
+
+\section{Methods}\label{sec:methods}
+
+\subsection{Equivalence between KSS and GLV}
+
+Let $T_{ij_1\dots j_p}$ denote a general parameter of order $p$, in a system with overall interaction order $d$. For example, for the model in Eq. \ref{eq:glv_HOI's}, the parameters $A_{ij}$ would have $p = 1$, since they model the interaction of species $i$ with \acut{1} \as{an}other species, $j$. Similarly, the parameters $B_{ijk}$ would have $p=2$, etc... The case of $p=0$ corresponds to the parameter $r_i$. As such, we sample the GLV parameters with
+\begin{align}
+    \mathbbm E[T_{ij_1\dots j_p}] &= 0, \label{eq:mean_random_glv}\\
+    \text{Var}[T_{ij_1\dots j_p}] &= {d \choose p}. \label{eq:variance_random_glv}
+\end{align}
+Given this parametrization, the the KSS and GLV systems are equivalent (see SI Sec XXX for a detailed discussion), and all the results derived for the KSS system of random polynomials can be applied to the random GLV with HOI's.
+
+\subsection{Symmetry argument}\label{sec:symmetry_argument}
+Let $X$ be the number of real zeros of a KSS polynomial. Let also $J$ be an index set for the orthants in $R^n$. Then $J$ has $2^n$ elements. Let $X_i$ be the number of real zeros of a KSS polynomial in orthant $i$. Then, by additivity of expectation:
+\begin{equation*}
+    E (X)  = E(X_1) + ... + E(X_(2^n)).
+\end{equation*}
+I claim that the expectations on the right side are all the same. Then: $E(X) = 2^n E(X_1)$, which is the statement of the Lemma in the paper.
+
+To see the claim, consider the change of variables  $(x_1, x_2, ..., x_n) \rightarrow (-x_1, x_2, ..., x_n)$. If we apply this to a KSS polynomial, we get a KSS polynomial, because the coefficients of a KSS polynomial are centered Gaussians. On the other hand, this change of variables swaps $X(\text{all entries positive})$ with $X(\text{the first entry negative, rest positive})$, so their expectations are the same. This works with any two orthants, so all expectations are the same.
+
+\subsection{Probability of feasibility}
+
+\pl{The probability of feasibility can be written as 
+\begin{equation}
+    P_f = 1 - P(N^{\mathbbm R^+} = 0)
+    \label{eq:approx_probability_feasibility_methods}
+\end{equation}
+that is, one minus the probability of having no positive roots. 
+
+First, we show that $P_f \rightarrow 1$ (or equivalently, $P(N^{\mathbbm R^+} = 0) \rightarrow 0$) as $d\rightarrow \infty$. To start, we massage the probability to have no zero roots and bound it from above as 
+\begin{align*}
+    P(N^{\mathbbm R^+} = 0) &= P(N^{\mathbbm R^+} - \mathbbm E[N^{\mathbbm R^+}] = \mathbbm E[N^{\mathbbm R^+}]) \\ 
+    &\leq P(|N^{\mathbbm R^+} - \mathbbm E[N^{\mathbbm R^+}]|) = \mathbbm E[N^{\mathbbm R^+}])\\ 
+    &\leq P(|N^{\mathbbm R^+} - \mathbbm E[N^{\mathbbm R^+}]|) \geq \mathbbm E[N^{\mathbbm R^+}]) 
+\end{align*}
+Then we apply Chebychev\as{'s} inequality, \acut{which leads to 
+Second, we approximate the term $P(N^{\mathbbm R^+} = 0)$ as} \as{to bound the probability of feasibility}
+%
+\begin{equation}
+     P(N^{\mathbbm R^+} = 0) \leq P(|N^{\mathbbm R^+} - \mathbbm E[N^{\mathbbm R^+}]|) \leq \mathbbm E[N^{\mathbbm R^+}]) \leq \frac{\mathbbm V [N^{\mathbbm R^+}]}{\mathbbm E[N^{\mathbbm R^+}]^2} = \frac{\mathbbm V [N^{\mathbbm R^+}]}{(\sqrt{d}/2)^{2n}}.
+    \label{eq:cheby}
+\end{equation}
+%
+where we have used use Eq. \ref{eq:expected_number_positive_roots} for the expected value of positive roots. A recent result expressing the variance of the number of positive roots  in the limit of $d\rightarrow \infty$ \citep{armentano_asymptotic_2018, duong_random_2023}, states that
+%
+\begin{equation}
+    \lim_{d\rightarrow \infty} \frac{4^{n}\mathbbm V [N^{\mathbbm R^+}]}{\sqrt{d^n}}= V_{\infty}^2, 
+\end{equation}
+%
+where $0 < V_{\infty} < \infty$ is an explicit constant.
+Taking the limit as $d \rightarrow \infty$ in Eq. \ref{eq:cheby} we write
+%
+\begin{align}
+    \lim_{d\rightarrow \infty} P(N^{\mathbbm R^+} = 0) &\leq \lim_{d\rightarrow \infty} \frac{\mathbbm V [N^{\mathbbm R^+}]}{(\sqrt{d}/2)^{2n}}\nonumber \\ 
+    &= \lim_{d\rightarrow\infty} \left( \as{(\sqrt{d}/4)^n} V_{\infty} + o({(\sqrt{d}/4)^n}{})\right) \left(\frac{1}{4d}\right)^n\nonumber \\ 
+    &=0 \nonumber.
+\end{align}
+%
+That is, for \acut{very}\footnote{\as{We don't know what ``$d$" is large enough for this limit to be accurate, however, all our experiments suggest that $d > 4$ is enough once $d$ is large (at least to my knowledge). I'm not sure whether 4 counts as ``very" high, but think this suggests a different picture than Figure 3. My expectation would be that, for large $n$, there is essentially 100\% probability of feasibility once $d$ is greater than 4.}} high interaction orders, we will almost surely have a feasible equilibrium.
+
+Next, we try to approximate the term $P(N^{\mathbbm R^+} = 0)$ analytically using a Taylor expansion\footnote{\as{I'm concerned about the Taylor series justification here. I think it suggests that the main approximation arises from truncation of the series to first order, not an independence assumption. I think it would be better to state that this is Jensen's inequality under an assumed independence model, then justify the order of accuracy of the bound with Taylor, or sharper Jensen bound statements. }} on the moments of the distribution of \as{the} number of positive roots.}
+%
+\begin{equation}
+    P(N^{\mathbbm R^+} = 0) \approx \sum_{j = 0}^{d^n} p_j\left(1- \frac{1}{2^n}\right)^{j} = \mathbbm{E}[f(j)] \leq f(\mathbbm{E}[j]) + o(\mathbbm V[j]) = \left(1-\frac{1}{2^n}\right)^{d^{n/2}}.
+\end{equation}
+%
+We express the probability of having no positive roots as the sum over all possible number of real roots (from 0 till $d^n$), of the probability of having $j$ real roots ($p_j$) times the probability that none of them (exponent $j$) have positive components, (factor inside parenthesis). The factor $p_j$ is unknown since there is no closed form for the probability distribution of the number of real roots of the KSS system, but the sum has the form of an expected value, $\mathbbm E[f(j)]$.\footnote{\as{We need a comment earlier in this exposition that explains that the first formula only holds under an independence assumption. If the positivity of the roots are independent, then ...}} We approximate the term $\mathbbm E[f(j)]$ by a Taylor expansion to first order \citep{benaroya_probability_2005}
+\pl{This expansion \as{is} possible because there exists a central limit theorem for the number of roots of KSS polynomials \citep{armentano_central_2021}. This ensure that higher-order moments are finite. Additionally, in the supplement we show that they become small very fast with $n$.} Importantly, this approximation is an upper bound to $P_f$. \pl{We can see this using Jensen's inequality, which has the form
+%
+\begin{equation}
+    \psi\left(\sum_ip_ix_i\right) \leq \sum_ip_i\psi(x_i),
+    \label{eq:jensen}
+\end{equation}
+%
+where $p_i\geq 0$, $\sum_ip_i = 1$, and $\psi$ is convex. In our case, $\psi(x_i) = f(n_i)$. This function is convex on $n_i$, since its second derivative
+%
+\begin{equation*}
+    \frac{d^2f}{dn^2} = f(n_i) \log ^2\left(1-2^{-n}\right) > 0
+\end{equation*}
+%
+is always positive.
+We apply this inequality to Eq. \ref{eq:approx_probability_feasibility} by multiplying Eq. \ref{eq:jensen} by -1, and adding 1, arriving to
+%
+\begin{align}\label{eq:upper_bound}
+    1 - \sum_ip_if(n_i) &\leq 1 - f\left(\sum_ip_in_i\right) \nonumber \\
+    P_f &\leq 1 - f(\Bar{X}).
+\end{align}}\footnote{\as{Why push to the supplement? You can just quote Jensen here.}}
+
+\subsection{Numerical simulations}\label{sec:numerical_simulations}
+We run numerical simulations where we first\acut{,} draw a large ensemble of random GLV models with HOI's by sampling its parameters according to Eqs. \ref{eq:mean_random_glv} and \ref{eq:variance_random_glv}. \acut{Second} \as{Then}, we numerically solve the resulting systems of random polynomials using homotopy continuation, a numerical technique widely used in computational algebraic geometry \citep{breiding_homotopycontinuationjl_2018, bezanson_julia_2017}. Third, we count the number of feasible solutions, and estimate the probability of feasibility numerically (see SI section XXX for details).
+
+\section{Acknowledgements}
+Allesina lab (Paulinha Lemos-Costa, Srilena Kundu), peers (Eduardo Alastrue De Asenjo, Abbigail Skwara, Armun Liaghat, Sofia Sheik, Maximiliana Bogan, Shuanger Li, Leonardo Souto Ferreira, Hsiang-Yu Tsai, Kiseok Lee, Davi Costa, Matteo Loschi, Polly Y. Yu, Julia Lindberg, Jose Israel Rodriguez, Miruna-Ştefana Sorea, Carlos Améndola, Paul Brieding, Jeremy Hoskins), commitee (Tim Wooton, Seppe Kuhen, Mercedes Pascual)
+\newpage
+\bibliography{bib_main}
+\end{document}

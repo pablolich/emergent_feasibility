@@ -27,7 +27,7 @@ const OUT_CSV  = joinpath(@__DIR__, "..", "output", "prob_feasibility.csv")
 
 const N_RANGE = 1:7
 const D_RANGE = 1:6
-const ENSEMBLES = ("kss", "taylor", "sparse")
+const ENSEMBLES = ("kss", "taylor", "truncated", "sparse", "uniform", "taylor05")
 
 isdir(CELL_DIR) || error("missing $(CELL_DIR) — run the sweep first")
 

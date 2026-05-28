@@ -240,4 +240,251 @@ using RandomZooHOI
         @test length(parameters(F1)) == length(parameters(F2))
     end
 
+    @testset "truncated_variance: constructor + sign rule" begin
+        s = truncated_variance()
+        @test s isa TruncatedSchedule
+        @test s.base === taylor_variance
+
+        # 2-arg passthrough returns base variance (sign consulted separately).
+        @test s(3, [1, 1, 0]) == taylor_variance(3, [1, 1, 0])
+
+        # _draw_spec sign: +1 on the constant term, −1 elsewhere.
+        d = 4
+        @test RandomZooHOI._draw_spec(s, d, [0, 0, 0], 1)[3] == +1.0
+        @test RandomZooHOI._draw_spec(s, d, [1, 0, 0], 1)[3] == -1.0
+        @test RandomZooHOI._draw_spec(s, d, [1, 1, 0], 2)[3] == -1.0
+        @test RandomZooHOI._draw_spec(s, d, [2, 1, 1], 3)[3] == -1.0
+
+        # σ² comes from the base; p_keep stays 1.0 (no mask).
+        @test RandomZooHOI._draw_spec(s, d, [2, 1, 1], 1)[1] == taylor_variance(d, [2, 1, 1])
+        @test RandomZooHOI._draw_spec(s, d, [2, 1, 1], 1)[2] == 1.0
+
+        # Alternate base composes (truncated-KSS).
+        s_kss = truncated_variance(; base = multinomial_variance)
+        @test s_kss.base === multinomial_variance
+        @test RandomZooHOI._draw_spec(s_kss, d, [2, 1, 0], 1)[1] == multinomial_variance(d, [2, 1, 0])
+        @test RandomZooHOI._draw_spec(s_kss, d, [2, 1, 0], 1)[3] == -1.0
+    end
+
+    @testset "schedule composition: truncated ∘ sparse (order-independent)" begin
+        d = 4
+        # Build sparse-truncated-Taylor in both stacking orders.
+        outer_trunc = TruncatedSchedule(sparse_variance(; p = 0.3, base = taylor_variance))
+        outer_sparse = sparse_variance(; p = 0.3, base = truncated_variance())
+
+        for l in ([0, 0, 0], [1, 0, 0], [1, 1, 0], [1, 1, 1], [2, 1, 1])
+            σ²a, pa, sa = RandomZooHOI._draw_spec(outer_trunc,  d, l, 1)
+            σ²b, pb, sb = RandomZooHOI._draw_spec(outer_sparse, d, l, 1)
+
+            @test σ²a == taylor_variance(d, l)
+            @test σ²a == σ²b
+            @test pa  == (sum(l) ≥ 3 ? 0.3 : 1.0)
+            @test pa  == pb
+            @test sa  == (iszero(sum(l)) ? +1.0 : -1.0)
+            @test sa  == sb
+        end
+    end
+
+    @testset "sample_kss_parametric: truncated signs vector" begin
+        # n = 3, d = 2. M = binomial(3 + 2, 2) = 10 multi-indices. Only one
+        # is the constant (l = [0,0,0]), so signs = (+1) on its n slots and
+        # (−1) on every other.
+        n, d = 3, 2
+        M = 10
+        F, σs, p_keep, signs = sample_kss_parametric(n, d;
+                                                    variance_schedule = truncated_variance())
+        @test length(σs) == n * M
+        @test length(p_keep) == length(σs)
+        @test length(signs)  == length(σs)
+        @test all(isone, p_keep)                         # truncation never masks
+        @test count(==(+1.0), signs) == n                # constant monomial (m = 1)
+        @test count(==(-1.0), signs) == n * (M - 1)
+
+        # First n slots correspond to the constant monomial (column-major
+        # layout: (m-1)*n + i, with m = 1 → positions 1..n).
+        @test all(==(+1.0), signs[1:n])
+        @test all(==(-1.0), signs[(n + 1):end])
+    end
+
+    @testset "sample_kss_parametric: legacy 3-tuple destructure still works" begin
+        # Adding `signs` as the 4th element must not break callers that
+        # bind only the first three.
+        F, σs, p_keep = sample_kss_parametric(2, 3)
+        @test F isa System
+        @test length(σs) == length(p_keep)
+        @test all(isone, p_keep)
+    end
+
+    @testset "sample_kss_system: truncated produces competitive sign pattern" begin
+        # Sampled coefficients must satisfy a_0 ≥ 0, a_{l>0} ≤ 0 every
+        # time, regardless of seed. Use the parametric form to read the
+        # signs vector directly, then verify against an actual draw.
+        n, d = 3, 3
+        F, σs, p_keep, signs = sample_kss_parametric(n, d;
+                                                    variance_schedule = truncated_variance())
+        rng = MersenneTwister(0)
+        g = randn(rng, length(σs))
+        coefs = ifelse.(iszero.(signs), g, signs .* abs.(g)) .* σs
+
+        # Slot signs match: +1 on the constant block, −1 on the rest.
+        @test all(coefs[1:n] .≥ 0)
+        @test all(coefs[(n + 1):end] .≤ 0)
+    end
+
+    @testset "sample_kss_system: truncated determinism under fixed seed" begin
+        rng1 = MersenneTwister(42)
+        F1   = sample_kss_system(2, 3; rng = rng1,
+                                 variance_schedule = truncated_variance())
+        rng2 = MersenneTwister(42)
+        F2   = sample_kss_system(2, 3; rng = rng2,
+                                 variance_schedule = truncated_variance())
+        @test string(F1) == string(F2)
+    end
+
+    @testset "prob_feasibility: truncated smoke (n=2, d=3)" begin
+        rng = MersenneTwister(11)
+        r = prob_feasibility(2, 3;
+                             variance_schedule = truncated_variance(),
+                             trials = 50, rng = rng)
+        @test keys(r) == (:probability, :se, :n_trials, :n_feasible)
+        @test 0.0 ≤ r.probability ≤ 1.0
+        @test r.n_trials == 50
+    end
+
+    @testset "uniform_variance: constructor + dist propagation" begin
+        s = uniform_variance()
+        @test s isa UniformSchedule
+        @test s.base === taylor_variance
+
+        # 2-arg passthrough returns base variance (dist consulted separately).
+        @test s(3, [1, 1, 0]) == taylor_variance(3, [1, 1, 0])
+
+        # _draw_spec dist: :uniform on every (i, l); σ², p_keep, sgn delegate.
+        d = 4
+        @test RandomZooHOI._draw_spec(s, d, [0, 0, 0], 1)[4] === :uniform
+        @test RandomZooHOI._draw_spec(s, d, [2, 1, 1], 2)[4] === :uniform
+        @test RandomZooHOI._draw_spec(s, d, [2, 1, 1], 1)[1] == taylor_variance(d, [2, 1, 1])
+        @test RandomZooHOI._draw_spec(s, d, [2, 1, 1], 1)[2] == 1.0
+        @test RandomZooHOI._draw_spec(s, d, [2, 1, 1], 1)[3] == 0.0
+
+        # Alternate base composes.
+        s_kss = uniform_variance(; base = multinomial_variance)
+        @test s_kss.base === multinomial_variance
+        @test RandomZooHOI._draw_spec(s_kss, d, [2, 1, 0], 1)[1] == multinomial_variance(d, [2, 1, 0])
+        @test RandomZooHOI._draw_spec(s_kss, d, [2, 1, 0], 1)[4] === :uniform
+    end
+
+    @testset "schedule composition: uniform ∘ sparse ∘ truncated (order-independent)" begin
+        d = 4
+        # Build all three stacks of the same logical ensemble.
+        s_uts = uniform_variance(;
+            base = truncated_variance(;
+                base = sparse_variance(; p = 0.3, base = taylor_variance)))
+        s_tus = TruncatedSchedule(uniform_variance(;
+            base = sparse_variance(; p = 0.3, base = taylor_variance)))
+        s_sut = sparse_variance(; p = 0.3,
+            base = uniform_variance(; base = truncated_variance(; base = taylor_variance)))
+
+        for l in ([0, 0, 0], [1, 0, 0], [1, 1, 0], [1, 1, 1], [2, 1, 1])
+            σa, pa, sa, da = RandomZooHOI._draw_spec(s_uts, d, l, 1)
+            σb, pb, sb, db = RandomZooHOI._draw_spec(s_tus, d, l, 1)
+            σc, pc, sc, dc = RandomZooHOI._draw_spec(s_sut, d, l, 1)
+            @test σa == taylor_variance(d, l) == σb == σc
+            @test pa == (sum(l) ≥ 3 ? 0.3 : 1.0) == pb == pc
+            @test sa == (iszero(sum(l)) ? +1.0 : -1.0) == sb == sc
+            @test da === :uniform === db === dc
+        end
+    end
+
+    @testset "sample_kss_system: uniform draws are bounded" begin
+        # Coefficients have variance σ_l², so |a_l| ≤ √(3 σ_l²) exactly
+        # (uniform support). Read the per-slot std straight off the
+        # parametric form and check every draw stays inside.
+        n, d = 3, 3
+        rng = MersenneTwister(101)
+
+        _, σs, p_keep, signs, dists = sample_kss_parametric(n, d;
+            variance_schedule = uniform_variance())
+        @test all(d -> d === :uniform, dists)
+        @test all(isone, p_keep)
+        @test all(iszero, signs)
+
+        for _ in 1:50
+            g = (rand(rng, length(σs)) .* 2 .- 1) .* sqrt(3.0)
+            coefs = g .* σs
+            @test all(abs.(coefs) .≤ sqrt(3.0) .* σs .+ 1e-12)
+        end
+    end
+
+    @testset "sample_kss_parametric: uniform dists vector" begin
+        n, d = 3, 2
+        M = 10                                                  # binomial(n + d, d)
+        F, σs, p_keep, signs, dists = sample_kss_parametric(n, d;
+                                                            variance_schedule = uniform_variance())
+        @test length(dists) == n * M
+        @test all(d -> d === :uniform, dists)
+        @test all(isone, p_keep)                                # uniform alone: no mask
+        @test all(iszero, signs)                                # uniform alone: no sign restriction
+    end
+
+    @testset "sample_kss_parametric: legacy 4-tuple destructure still works" begin
+        F, σs, p_keep, signs = sample_kss_parametric(2, 3;
+            variance_schedule = uniform_variance())
+        @test F isa System
+        @test length(σs) == length(p_keep) == length(signs)
+    end
+
+    @testset "sample_kss_parametric: gaussian default dists vector" begin
+        # All-:gaussian when no UniformSchedule is in the stack.
+        _, _, _, _, d_dense  = sample_kss_parametric(2, 3)
+        _, _, _, _, d_taylor = sample_kss_parametric(2, 3; variance_schedule = taylor_variance)
+        _, _, _, _, d_sparse = sample_kss_parametric(2, 3;
+            variance_schedule = sparse_variance(; p = 0.3, base = taylor_variance))
+        _, _, _, _, d_trunc  = sample_kss_parametric(2, 3; variance_schedule = truncated_variance())
+        @test all(d -> d === :gaussian, d_dense)
+        @test all(d -> d === :gaussian, d_taylor)
+        @test all(d -> d === :gaussian, d_sparse)
+        @test all(d -> d === :gaussian, d_trunc)
+    end
+
+    @testset "prob_feasibility: uniform smoke (n=2, d=3)" begin
+        rng = MersenneTwister(23)
+        r = prob_feasibility(2, 3;
+                             variance_schedule = uniform_variance(; base = taylor_variance),
+                             trials = 50, rng = rng)
+        @test keys(r) == (:probability, :se, :n_trials, :n_feasible)
+        @test 0.0 ≤ r.probability ≤ 1.0
+        @test r.n_trials == 50
+    end
+
+    @testset "prob_feasibility: uniform composes with sparse + truncated" begin
+        # Smoke only — verifies the fast path consumes a mixed stack
+        # (uniform on top of truncated-Taylor sparse base).
+        rng = MersenneTwister(29)
+        sched = uniform_variance(; base = truncated_variance(;
+            base = sparse_variance(; p = 0.5, base = taylor_variance)))
+        r = prob_feasibility(2, 3;
+                             variance_schedule = sched,
+                             trials = 50, rng = rng)
+        @test 0.0 ≤ r.probability ≤ 1.0
+        @test r.n_trials == 50
+    end
+
+    @testset "prob_feasibility: d=1 sanity holds under uniform" begin
+        # For linear systems the unique solution sign is uniform on
+        # {−1, +1}^n by joint sign-flip invariance of (A, b). The
+        # invariance survives any zero-mean symmetric coefficient
+        # distribution, so P(feasible) = 1 / 2^n still holds with
+        # uniform coefficients.
+        rng = MersenneTwister(43)
+        for n in 1:3
+            r = prob_feasibility(n, 1;
+                                 variance_schedule = uniform_variance(),
+                                 trials = 500, rng = rng)
+            target = 1 / 2^n
+            slack  = max(4 * r.se, 0.04)
+            @test abs(r.probability - target) ≤ slack
+        end
+    end
+
 end

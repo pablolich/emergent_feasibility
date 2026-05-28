@@ -9,7 +9,7 @@
 # merge step aggregates chunks back to per-cell K_TOTAL = K_CHUNK × CHUNKS_PER_CELL.
 #
 # Layout (default — see TOTAL below for the exact array size):
-#     ensembles        = (kss taylor sparse)
+#     ensembles        = (kss taylor truncated sparse uniform taylor05)
 #     n_values         = (1 2 3 4 5 6 7)
 #     d_values         = (1 2 3 4 5 6)
 #     p_values         = (0.10 0.30 0.50 0.80)
@@ -19,9 +19,9 @@
 # Index decoding (chunk fastest, then p, then d, then n, then ensemble),
 # so the 10 chunks of one cell occupy contiguous array indices.
 #
-# Dense ensembles (kss, taylor) don't read p — to avoid wasted compute,
-# tasks with ensemble ∈ {kss, taylor} AND p_idx > 0 early-exit. Sparse
-# uses every p in P_VALUES.
+# Dense ensembles (kss, taylor, truncated, uniform, taylor05) don't read p
+# — to avoid wasted compute, tasks with ensemble != sparse AND p_idx > 0
+# early-exit. Sparse uses every p in P_VALUES.
 #
 # Submit from the repo root:
 #     sbatch scripts/sweep_prob_feasibility.sbatch                # full grid
@@ -44,13 +44,13 @@
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=32G
 #SBATCH --time=1-12:00:00
-#SBATCH --array=0-5039
+#SBATCH --array=0-10079
 #SBATCH --output=output/slurm/feasibility-%A_%a.out
 #SBATCH --error=output/slurm/feasibility-%A_%a.err
 
 set -euo pipefail
 
-ENSEMBLES=(kss taylor sparse)
+ENSEMBLES=(kss taylor truncated sparse uniform taylor05)
 N_VALUES=(1 2 3 4 5 6 7)
 D_VALUES=(1 2 3 4 5 6)
 P_VALUES=(0.10 0.30 0.50 0.80)
@@ -64,9 +64,10 @@ N_ENS=${#ENSEMBLES[@]}
 N_N=${#N_VALUES[@]}
 N_D=${#D_VALUES[@]}
 N_P=${#P_VALUES[@]}
-TOTAL=$(( N_ENS * N_N * N_D * N_P * CHUNKS_PER_CELL ))   # 5040 by default
-# Of these, dense ensembles (kss, taylor) at p_idx > 0 early-exit, so the
-# effective compute is 5040 − 2*7*6*(N_P-1)*CHUNKS_PER_CELL = 2520 cells.
+TOTAL=$(( N_ENS * N_N * N_D * N_P * CHUNKS_PER_CELL ))   # 10080 by default
+# Of these, dense ensembles (kss, taylor, truncated, uniform, taylor05) at
+# p_idx > 0 early-exit, so the effective compute is
+# 10080 − 5*7*6*(N_P-1)*CHUNKS_PER_CELL = 3780 cells.
 
 if (( K % CHUNKS_PER_CELL != 0 )); then
     echo "K=$K not divisible by CHUNKS_PER_CELL=$CHUNKS_PER_CELL" >&2

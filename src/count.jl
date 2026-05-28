@@ -135,7 +135,8 @@ function prob_feasibility(n::Int, d::Int;
                           rng::AbstractRNG   = Random.default_rng())
     trials ≥ 1 || throw(ArgumentError("trials must be ≥ 1, got $trials"))
 
-    F, σs, p_keep = sample_kss_parametric(n, d; variance_schedule = variance_schedule)
+    F, σs, p_keep, signs, dists = sample_kss_parametric(n, d;
+                                                        variance_schedule = variance_schedule)
     m_par = length(σs)
 
     # Complex start (off the real discriminant) tracked once via total-degree.
@@ -147,12 +148,31 @@ function prob_feasibility(n::Int, d::Int;
     sols_start = solutions(R_start)
 
     # Pre-draw all parameter vectors serially so the threaded loop stays
-    # reproducible under a single user-supplied RNG. The mask branch keeps
-    # the dense RNG stream bit-identical when no schedule masks anything.
-    is_dense = all(isone, p_keep)
-    params = is_dense ?
-        [randn(rng, m_par) .* σs                                 for _ in 1:trials] :
-        [(randn(rng, m_par) .* σs) .* (rand(rng, m_par) .< p_keep) for _ in 1:trials]
+    # reproducible under a single user-supplied RNG. RNG order per trial:
+    # unit draw → (optional truncation overlay) → (optional sparse `rand`).
+    # The dense + Gaussian + non-truncated path preserves bit-for-bit the
+    # prior RNG stream (vector `randn`); the uniform path uses a vector
+    # `rand` of equal length.
+    is_dense    = all(isone, p_keep)
+    has_trunc   = any(!iszero, signs)
+    all_uniform = !isempty(dists) && all(d -> d === :uniform, dists)
+    params = Vector{Vector{Float64}}(undef, trials)
+    for k in 1:trials
+        g = if all_uniform
+            (rand(rng, m_par) .* 2 .- 1) .* sqrt(3.0)
+        elseif all(d -> d === :gaussian, dists)
+            randn(rng, m_par)
+        else
+            # Mixed family. Not produced by the current wrappers (each
+            # composes globally) but kept for safety.
+            [d === :uniform ? (2 * rand(rng) - 1) * sqrt(3.0) : randn(rng)
+             for d in dists]
+        end
+        has_trunc && (@. g = ifelse(iszero(signs), g, signs * abs(g)))
+        p = g .* σs
+        is_dense || (p .*= (rand(rng, m_par) .< p_keep))
+        params[k] = p
+    end
 
     indicators = zeros(Int, trials)
     Threads.@threads for k in 1:trials

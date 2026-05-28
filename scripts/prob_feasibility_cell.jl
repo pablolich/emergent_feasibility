@@ -14,11 +14,12 @@
 #   julia --project=. scripts/prob_feasibility_cell.jl <ensemble> <n> <d> <K> <seed> <p> [output_path]
 #
 # Args:
-#   ensemble      "kss" | "taylor" | "sparse" (selects the variance schedule)
+#   ensemble      "kss" | "taylor" | "truncated" | "sparse" | "uniform" | "taylor05" (selects the
+#                 variance schedule).
 #   n, d, K, seed positive integers
 #   p             connectance in [0,1]; only consumed by "sparse" (ignored
-#                 for kss/taylor but still required positionally so the
-#                 CLI shape is uniform across ensembles).
+#                 for kss/taylor/truncated/uniform/taylor05 but still required positionally
+#                 so the CLI shape is uniform across ensembles).
 #   output_path   defaults to
 #                   output/prob_feasibility/<ensemble>_n<n>_d<d>_p<p>.csv
 #
@@ -33,7 +34,7 @@ using Random, Printf, Logging
 using DataFrames, CSV
 using RandomZooHOI
 
-const ENSEMBLES = ("kss", "taylor", "sparse")
+const ENSEMBLES = ("kss", "taylor", "truncated", "sparse", "uniform", "taylor05")
 
 # Build a `variance_schedule` for the chosen ensemble at the given p.
 # Dense ensembles ignore p; sparse uses it for the per-(i, l) Bernoulli mask.
@@ -42,8 +43,14 @@ function build_schedule(name::AbstractString, p::Real)
         return multinomial_variance
     elseif name == "taylor"
         return taylor_variance
+    elseif name == "truncated"
+        return truncated_variance()                     # base = taylor_variance
     elseif name == "sparse"
         return sparse_variance(; p = p, base = taylor_variance)
+    elseif name == "uniform"
+        return uniform_variance()                       # base = multinomial_variance (KSS)
+    elseif name == "taylor05"
+        return (d, l) -> taylor_variance(d, l; rate = 0.5)
     else
         error("unknown ensemble $(name); choose one of $(ENSEMBLES)")
     end

@@ -1,0 +1,46 @@
+\documentclass[
+    aps,
+    prx,
+    reprint,
+    amsmath,
+    amssymb,
+    nofootinbib,
+    floatfix,
+    longbibliography
+]{revtex4-2}
+
+\usepackage{graphicx}
+\usepackage{bm}
+\usepackage{hyperref}
+\usepackage[capitalize]{cleveref}
+% natbib is loaded by revtex4-2; using apsrmp4-2 bibstyle gives author-year (\citep) citations.
+
+\begin{document}
+
+\title{Emergent feasibility in random ecological systems with higher-order interactions}
+
+\author{}
+\affiliation{}
+
+\date{\today}
+
+\begin{abstract}
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+Ecological research has traditionally considered the species pair as the unit of study in its quest to explain the high diversity found in nature. Consequently, much of the intuition that ecologists have about coexistence of many species derives from the study of pairwise models, the Generalized Lotka-Volterra (GLV) model being a prominent example. Often, these models are parameterized at random, in the hope that a few statistics will suffice to explain (or rule out) collective phenomena such as coexistence \citep{barbier_fingerprints_2021}. Randomly parametrized pairwise models tend to share a common property: they are very unlikely to exhibit equilibria at high diversity where all species are at positive abundances \citep{nattrass_quantifying_2012, stone_google_2016, saavedra_structural_2017, grilli_feasibility_2017, song_will_2018, dougoud_feasibility_2018, stone_feasibility_2018, servan_coexistence_2018, bizeul_positive_2021, detto_maintenance_2022, aparicio_feasibility_2023, liu_feasibility_2023} (feasible equilibria). That is, feasibility is easily destroyed by adding species, because random pairwise models lack the ecological mechanisms (self-regulation, positive intrinsic growth rates, predator-prey structure, etc.) that prevent extinctions.
+
+Species interactions, however, often involve complexities that cannot be captured through the lens of the species pair---spatial and structural complexity \citep{danielson_communities_1991, crowder_habitat_1982, iacopini_not_2023}, behavior switching \citep{wilbur_competition_1972, beckerman_experimental_1997, peacor_contribution_2001, trussell_field_2002}, habitat modification \citep{mickalide_higher-order_2019, kelsic_counteraction_2015}, non-linearities in prey consumption \citep{lai_non-additive_2022, grenney_theoretical_1973}, evolution \citep{vetsigian_diverse_2017}. For example, Namibian lionesses hunt in packs and employ the flush-and-ambush technique \citep{stander_cooperative_1992}: some lie in ambush while others flush prey from the flanks and drive them toward those waiting---a strategy that requires more than two species to succeed. On a smaller scale \citep{mickalide_higher-order_2019}, the bacterium \textit{Escherichia coli} can successfully invade cultures of \textit{Chlamydomonas reinhardtii} as well as cultures of \textit{Tetrahymena thermophila}, but it cannot invade a coculture of the two, because \textit{C.\ reinhardtii} inhibits \textit{E.\ coli} aggregation specifically in the presence of \textit{T.\ thermophila}, exposing the bacterium to predation \citep{kelsic_counteraction_2015}. Beyond such literal multi-species mechanisms, any smooth nonlinear interaction is, after Taylor expansion around an operating point, a polynomial of finite order---so higher-order terms are the generic shape of nonlinear ecology, not an exotic addition to it.
+
+Interactions shaped by these mechanisms are better understood through the lens of \emph{higher-order interactions} (HOIs): the interaction between two species is modulated by a third (three-way interactions), which may itself be modulated by a fourth, and so on. Although their existence and relevance were initially debated \citep{wilbur_competition_1972, neill_community_1974, abrams_arguments_1983, vandermeer_further_1981, vandermeer_competitive_1969, pomerantz_higher_1981, worthen_higher-order_1991}, HOIs are now an active area of research in both experimental \citep{aschehoug_diversity_2015, kelsic_counteraction_2015, mayfield_higher-order_2017, momeni_lotka-volterra_2017, terry_interaction_2019, mickalide_higher-order_2019, sanchez-gorostiaga_high-order_2019, sundarraman_higher-order_2020, xiao_higher-order_2020, li_beyond_2021, lai_non-additive_2022, barbosa_experimental_2023, fox_existence_2023} and theoretical \citep{bairey_high-order_2016, grilli_higher-order_2017, aladwani_is_2019, aladwani_ecological_2020, gibbs_coexistence_2022} ecology. Their analysis, however, is hard: explicit steady-state solutions of systems with HOIs are in general mathematically impossible to obtain \citep{abel_memoire_1824}, hindering the standard first step in analysis. As a result, existing feasibility results are confined to three- or four-way interactions, treated using mathematical heuristics \citep{gibbs_coexistence_2022}, computer simulations \citep{bairey_high-order_2016}, or reduction to effective pairwise interactions \citep{grilli_higher-order_2017}.
+
+AlAdwani and Saavedra delivered the first results on feasibility under generalized HOIs, showing numerically that the probability of feasibility increases with interaction order \citep{aladwani_is_2019, aladwani_ecological_2020, aladwani_feasibility_2022}. How that probability scales jointly with diversity and interaction order, however, has remained out of reach. Recent work \citep{noauthor_random_nodate} provides a new handle: it shows that a random replicator equation maps to a well-studied family of random polynomials, the Kostlan-Shub-Smale (KSS) ensemble, reducing the counting of game equilibria to the counting of polynomial zeros. Because replicator and GLV dynamics are formally equivalent \citep{hofbauer_evolutionary_1998}, this mapping carries over directly to GLV with HOIs, putting the tools of random polynomial theory at the disposal of ecology---much as random matrix theory has shaped our thinking about pairwise systems \citep{may_will_1972, allesina_stability_2012}.
+
+With this machinery in hand, we ask the question the pairwise tradition could not: how does the probability of coexistence scale with diversity once interactions are allowed to be higher-order? We find a phase transition. Below a critical interaction order $d=4$, the probability of feasibility decays exponentially with the number of species, recovering the familiar pairwise intuition. Above it, the relationship inverts: feasibility grows with diversity and rapidly approaches one. Because $d$ is the truncation order of a Taylor expansion of an arbitrary smooth ecological model, $d=4$ is not a claim about four species literally interacting at once---it is the modest statement that the underlying nonlinearity is at least quartic. In this view, diverse coexistence is not a knife-edge phenomenon requiring finely tuned mechanisms; it is what generic nonlinear ecology looks like at high richness.
+
+\bibliographystyle{apsrmp4-2}
+\bibliography{refs}
+
+\end{document}

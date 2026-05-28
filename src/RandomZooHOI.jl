@@ -25,6 +25,8 @@ Public API (re-exported below):
     sample_kss_system, sample_kss_parametric,
     multinomial_variance, taylor_variance,
     sparse_variance, SparseSchedule,
+    truncated_variance, TruncatedSchedule,
+    uniform_variance, UniformSchedule,
     solve_system, all_complex_roots, real_roots, positive_roots,
     count_complex, count_real, count_positive, prob_feasibility,
     expected_real_roots, expected_positive_roots
@@ -44,6 +46,8 @@ include("count.jl")
 
 export sample_kss_system, sample_kss_parametric, multinomial_variance, taylor_variance
 export sparse_variance, SparseSchedule
+export truncated_variance, TruncatedSchedule
+export uniform_variance, UniformSchedule
 export solve_system, all_complex_roots, real_roots, positive_roots
 export count_complex, count_real, count_positive, prob_feasibility
 export expected_real_roots, expected_positive_roots
