@@ -12,6 +12,12 @@ deps/build.log
 /output/*
 !/output/.gitkeep
 *.csv
+# Commit the merged/summary CSVs that feed the figure scripts. Per-chunk
+# files under /output/prob_feasibility/ remain ignored.
+!/output/validate_root_counts.csv
+!/output/variance_structure.csv
+!/output/prob_feasibility.csv
+!/output/feasibility_kss_vs_taylor.csv
 *.png
 *.pdf.crdownload
 /figures/pdfs/
