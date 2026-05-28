@@ -1,0 +1,2 @@
+ensemble,n,d,p,K,seed,probability,se,n_feasible,threads,seconds
+sparse,2,2,0.5,100,222282526,0.37,0.048280430818293245,37,16,20.227434158325195

@@ -1,0 +1,2 @@
+ensemble,n,d,p,K,seed,probability,se,n_feasible,threads,seconds
+uniform,3,3,0.1,100,423290520,0.56,0.04963869458396342,56,16,28.394330978393555

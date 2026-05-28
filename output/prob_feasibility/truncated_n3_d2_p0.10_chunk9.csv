@@ -1,0 +1,2 @@
+ensemble,n,d,p,K,seed,probability,se,n_feasible,threads,seconds
+truncated,3,2,0.1,100,223280528,0.06,0.023748684174075833,6,16,22.141297101974487

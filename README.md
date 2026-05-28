@@ -68,9 +68,9 @@ random_zoo_hoi/
 │   ├── obs_vs_pred_and_truncated.py      Fig. 2 (obs-vs-pred + truncated)
 │   └── feasibility_relaxations_multipanel.py   SI Fig. (2×2 relaxations)
 ├── figures/pdfs/                  rendered PDFs (gitignored)
-├── output/                        Julia-written CSVs
-│   ├── prob_feasibility.csv             committed; merged sweep table (~24 KB)
-│   └── prob_feasibility/                per-chunk CSVs from the sweep (gitignored)
+├── output/                        Julia-written CSVs (~15 MB total, committed)
+│   ├── prob_feasibility.csv             merged sweep table (~24 KB)
+│   └── prob_feasibility/                per-chunk CSVs from the sweep (3727 files)
 ├── manuscript/                    main.tex + supplement.tex (+ PDFs)
 ├── notes/                         working notes; cited equation numbers
 └── test/runtests.jl               unit + smoke tests
@@ -152,12 +152,10 @@ The Julia → Python boundary is hard: Julia writes CSVs to `output/`, Python
 reads them and writes PDFs to `figures/pdfs/`. No plotting deps in
 `Project.toml`; Python never touches the solver.
 
-The merged sweep table `output/prob_feasibility.csv` (~24 KB) is checked
-into the repo so Fig. 2 panel A can be regenerated with no Julia
-compute. The per-chunk CSVs under `output/prob_feasibility/` are
-**gitignored** and must be regenerated before Fig. 1, Fig. 2 panel B, or
-the SI multipanel can be rendered — run the sweep (next section) and
-then:
+Every CSV needed to render the paper's figures is checked into the repo
+(`output/prob_feasibility.csv` + the per-chunk dir `output/prob_feasibility/`,
+~15 MB total). All three figures can be regenerated without rerunning
+any Julia compute:
 
 ```bash
 source .venv/bin/activate
@@ -165,6 +163,9 @@ python scripts/make_emergent_feasibility_figure.py
 python figures/scripts/obs_vs_pred_and_truncated.py
 python figures/scripts/feasibility_relaxations_multipanel.py
 ```
+
+To re-run the underlying Monte Carlo from scratch instead, see *Feasibility
+sweep* below.
 
 ## Feasibility sweep
 

@@ -1,0 +1,2 @@
+ensemble,n,d,K,seed,probability,se,n_feasible,threads,seconds
+kss,4,5,1000,20301019,0.736,0.013939296969359681,736,16,100.6765558719635

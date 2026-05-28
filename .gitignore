@@ -12,10 +12,12 @@ deps/build.log
 /output/*
 !/output/.gitkeep
 *.csv
-# Commit the merged sweep table (~24 KB) that feeds Fig. 2 panel A. Per-chunk
-# files under /output/prob_feasibility/ remain ignored — regenerate them
-# via the sweep before rendering Fig. 1, Fig. 2 panel B, or the SI multipanel.
+# Commit the merged sweep table plus every per-chunk CSV under
+# /output/prob_feasibility/ so reviewers can render every paper figure
+# without rerunning the sweep (~15 MB, 3727 files).
 !/output/prob_feasibility.csv
+!/output/prob_feasibility/
+!/output/prob_feasibility/**
 *.png
 *.pdf.crdownload
 /figures/pdfs/

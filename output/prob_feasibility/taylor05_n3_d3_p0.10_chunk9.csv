@@ -1,0 +1,2 @@
+ensemble,n,d,p,K,seed,probability,se,n_feasible,threads,seconds
+taylor05,3,3,0.1,100,523290528,0.5,0.05,50,16,29.06754493713379
