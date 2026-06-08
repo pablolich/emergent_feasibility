@@ -1,7 +1,6 @@
 # RandomZooHOI
 
-Numerical workbench for random Generalized Lotka–Volterra (GLV) systems with
-higher-order interactions (HOIs). For `n` species at interaction order `d`,
+Numerical pipeline for to reproduce the paper 'Emergent feasibility in random ecosystems with higher-order interactions'. For `n` species at interaction order `d`,
 the equilibrium equations are polynomial systems of total degree `d` in `n`
 variables; under a specific Gaussian variance schedule on the coefficients
 they coincide exactly with the Kostlan–Shub–Smale (KSS) ensemble of random
@@ -11,9 +10,6 @@ hands them to a homotopy-continuation solver
 classifies the resulting equilibria, and tabulates feasibility statistics
 across an `(n, d)` grid and a family of relaxations of the KSS distribution
 (Taylor decay, Bernoulli sparsity, sign restriction, Uniform marginals).
-
-Companion manuscript and supplement live in `manuscript/` (`main.pdf`,
-`supplement.pdf`).
 
 ## Math summary
 
@@ -71,8 +67,6 @@ random_zoo_hoi/
 ├── output/                        Julia-written CSVs (~15 MB total, committed)
 │   ├── prob_feasibility.csv             merged sweep table (~24 KB)
 │   └── prob_feasibility/                per-chunk CSVs from the sweep (3727 files)
-├── manuscript/                    main.tex + supplement.tex (+ PDFs)
-├── notes/                         working notes; cited equation numbers
 └── test/runtests.jl               unit + smoke tests
 ```
 
@@ -208,10 +202,6 @@ sbatch scripts/sweep_prob_feasibility.sbatch                          # K=1000
 K=2000 CHUNKS_PER_CELL=20 sbatch scripts/sweep_prob_feasibility.sbatch # finer
 julia --project=. scripts/merge_prob_feasibility.jl                   # after
 ```
-
-Re-running is safe — tasks whose per-chunk CSV already exists are skipped.
-Commit `Manifest.toml` (gitignored locally) before SLURM if exact
-reproducibility on the cluster matters.
 
 ## Public API
 
