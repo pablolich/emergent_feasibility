@@ -31,6 +31,16 @@ deps/build.log
 # Source-paper notes — kept out of the public repo
 /notes/
 
+# Self-regulation / stability WIP — kept local until ready
+/src/selfreg.jl
+/src/stability.jl
+/scripts/selfreg_cell.jl
+/scripts/merge_selfreg.jl
+/scripts/selfreg_sweep.sbatch
+/scripts/run_selfreg_extended.sh
+/scripts/run_selfreg_triage.sh
+/figures/scripts/selfreg_figures.py
+
 
 # Editor / OS
 .DS_Store
