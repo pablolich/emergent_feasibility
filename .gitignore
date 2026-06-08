@@ -25,6 +25,9 @@ deps/build.log
 # Scratch / archived scripts not used by the paper
 /scripts/old_scripts/
 
+# Manuscript (LaTeX) — kept out of the public repo
+/manuscript/
+
 
 # Editor / OS
 .DS_Store
