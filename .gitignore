@@ -28,6 +28,9 @@ deps/build.log
 # Manuscript (LaTeX) — kept out of the public repo
 /manuscript/
 
+# Source-paper notes — kept out of the public repo
+/notes/
+
 
 # Editor / OS
 .DS_Store
