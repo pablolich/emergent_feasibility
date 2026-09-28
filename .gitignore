@@ -14,10 +14,16 @@ deps/build.log
 *.csv
 # Commit the merged sweep table plus every per-chunk CSV under
 # /output/prob_feasibility/ so reviewers can render every paper figure
-# without rerunning the sweep (~15 MB, 3727 files).
+# without rerunning the sweep (~15 MB, 3665 files).
 !/output/prob_feasibility.csv
 !/output/prob_feasibility/
 !/output/prob_feasibility/**
+# Merged tables behind the supplementary figures.
+!/output/sign_bias_grid_densities.csv
+!/output/sign_structure_densities.csv
+!/output/orthant_hist.csv
+!/output/orthant_stats.csv
+!/output/pf_vs_pstab.csv
 *.png
 *.pdf.crdownload
 /figures/pdfs/
@@ -31,16 +37,8 @@ deps/build.log
 # Source-paper notes — kept out of the public repo
 /notes/
 
-# Self-regulation / stability WIP — kept local until ready
-/src/selfreg.jl
-/src/stability.jl
-/scripts/selfreg_cell.jl
-/scripts/merge_selfreg.jl
-/scripts/selfreg_sweep.sbatch
-/scripts/run_selfreg_extended.sh
-/scripts/run_selfreg_triage.sh
-/figures/scripts/selfreg_figures.py
-
+# Python bytecode
+__pycache__/
 
 # Editor / OS
 .DS_Store

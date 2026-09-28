@@ -1,8 +1,10 @@
 # count.jl
 #
-# Counters built on the filters in `solve.jl`. Kept separate so that future
-# classifiers (mixed sign patterns, stability-filtered equilibria, Pf-style
-# estimators, …) can land here without touching the solver.
+# Counters built on the filters in `solve.jl`. Kept separate so the solver is
+# not touched when a counter changes. A new CLASSIFIER (orthant occupancy,
+# stability filters, Pf-style estimators, …) gets its own file under `src/`
+# instead — see `orthants.jl` — and builds on the same `solve.jl` filters;
+# this file stays counters.
 
 # Path-level mirror of `positive_roots`. Used as `stop_early_cb` in
 # `prob_feasibility` so tracking aborts the moment one positive endpoint
@@ -55,13 +57,24 @@ count_positive(solve_system(sample_kss_system(2, 3)))
 count_positive(R::Result; tol::Real = 1e-8) = length(positive_roots(R; tol = tol))
 
 # Wald-SE Bernoulli stats from a vector of positive-root counts.
+#
+# `indicators` is the per-trial Bernoulli outcome in trial order, kept
+# alongside the aggregate rather than discarded. `n_feasible` is a
+# sufficient statistic for a single cell, but not for a *difference*
+# between two cells run on common random numbers (same seed, same
+# `(n, d)`): there the trials are paired, and the covariance term that
+# makes the paired SE smaller than the independent one is recoverable
+# only from the joint 2×2 table. Summing first throws that away
+# irreversibly.
 function _feasibility_stats(positive_counts::AbstractVector{<:Integer})
     K = length(positive_counts)
     K ≥ 1 || throw(ArgumentError("need at least one trial, got K = $K"))
-    n_feasible = count(≥(1), positive_counts)
+    indicators = BitVector(positive_counts .≥ 1)
+    n_feasible = count(indicators)
     p          = n_feasible / K
     se         = K > 1 ? sqrt(p * (1 - p) / K) : 0.0
-    return (probability = p, se = se, n_trials = K, n_feasible = n_feasible)
+    return (probability = p, se = se, n_trials = K, n_feasible = n_feasible,
+            indicators = indicators)
 end
 
 """
@@ -70,7 +83,7 @@ end
                      tol::Real          = 1e-8,
                      rng::AbstractRNG   = Random.default_rng(),
                      show_progress::Bool = false)
-        -> (probability, se, n_trials, n_feasible)
+        -> (probability, se, n_trials, n_feasible, indicators)
 
 Monte Carlo estimate of `P(N_R+ ≥ 1)` for the ensemble defined by
 `sample_fn(rng) -> System`. Sampler-agnostic: any ensemble (KSS, Taylor,
@@ -106,7 +119,7 @@ end
                      trials::Int      = 200,
                      tol::Real        = 1e-8,
                      rng::AbstractRNG = Random.default_rng())
-        -> (probability, se, n_trials, n_feasible)
+        -> (probability, se, n_trials, n_feasible, indicators)
 
 Fast-path estimate of `P(N_R+ ≥ 1)` for a dense `n`-variable, total-degree-`d`
 ensemble defined by `variance_schedule`. Compiles the parametric system
@@ -120,7 +133,10 @@ solve runs `threading = false` to keep HC.jl from competing for the same
 cores, and `stop_early_cb` aborts tracking as soon as one positive
 endpoint appears (safe here because the consumer only needs `≥ 1`).
 Parameter draws are pre-computed serially so the result is reproducible
-under a fixed `rng` regardless of thread count.
+under a fixed `rng` regardless of thread count — which is also what makes
+common random numbers work across ensembles: two schedules driven from the
+same seed at the same `(n, d)` fold the *same* draw on trial `k`, so the
+returned `indicators` of the two runs are paired trial-by-trial.
 
 # Example
 ```julia
@@ -135,8 +151,8 @@ function prob_feasibility(n::Int, d::Int;
                           rng::AbstractRNG   = Random.default_rng())
     trials ≥ 1 || throw(ArgumentError("trials must be ≥ 1, got $trials"))
 
-    F, σs, p_keep, signs, dists = sample_kss_parametric(n, d;
-                                                        variance_schedule = variance_schedule)
+    F, σs, p_keep, signs, dists, μs = sample_kss_parametric(n, d;
+                                                            variance_schedule = variance_schedule)
     m_par = length(σs)
 
     # Complex start (off the real discriminant) tracked once via total-degree.
@@ -147,32 +163,7 @@ function prob_feasibility(n::Int, d::Int;
                                          show_progress     = false)
     sols_start = solutions(R_start)
 
-    # Pre-draw all parameter vectors serially so the threaded loop stays
-    # reproducible under a single user-supplied RNG. RNG order per trial:
-    # unit draw → (optional truncation overlay) → (optional sparse `rand`).
-    # The dense + Gaussian + non-truncated path preserves bit-for-bit the
-    # prior RNG stream (vector `randn`); the uniform path uses a vector
-    # `rand` of equal length.
-    is_dense    = all(isone, p_keep)
-    has_trunc   = any(!iszero, signs)
-    all_uniform = !isempty(dists) && all(d -> d === :uniform, dists)
-    params = Vector{Vector{Float64}}(undef, trials)
-    for k in 1:trials
-        g = if all_uniform
-            (rand(rng, m_par) .* 2 .- 1) .* sqrt(3.0)
-        elseif all(d -> d === :gaussian, dists)
-            randn(rng, m_par)
-        else
-            # Mixed family. Not produced by the current wrappers (each
-            # composes globally) but kept for safety.
-            [d === :uniform ? (2 * rand(rng) - 1) * sqrt(3.0) : randn(rng)
-             for d in dists]
-        end
-        has_trunc && (@. g = ifelse(iszero(signs), g, signs * abs(g)))
-        p = g .* σs
-        is_dense || (p .*= (rand(rng, m_par) .< p_keep))
-        params[k] = p
-    end
+    params = _draw_params(rng, σs, p_keep, signs, dists, μs, trials)
 
     indicators = zeros(Int, trials)
     Threads.@threads for k in 1:trials

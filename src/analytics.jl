@@ -2,7 +2,7 @@
 #
 # Closed-form predictions for the KSS-equivalent random GLV+HOI ensemble.
 # Source: Shub & Smale (1993), "Complexity of Bezout's theorem II"; see also
-# Eqs. (15)-(16) of the user's SI draft for the GLV+HOI form.
+# Eqs. (15)-(16) of the supplement for the GLV+HOI form.
 
 """
     expected_real_roots(n::Int, d::Int) -> Float64

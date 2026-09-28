@@ -29,6 +29,7 @@ LABEL_FS = 10 / 1.5 * 1.2
 TICK_FS = 8 / 1.5 * 1.2
 SUBFIG_FS = 11 / 1.5 * 1.2
 HEAT_TEXT_FS = 9 / 1.5 * 1.2
+PAD_IN = 0.03
 
 CURVE_CMAP = plt.get_cmap("Greys_r")
 HEATMAP_CMAP = plt.get_cmap("Greys_r")
@@ -165,8 +166,10 @@ def main():
     _fit_cax_within_panel(fig, axA, caxA)
     _fit_cax_within_panel(fig, axB, caxB)
     fig.canvas.draw()
-    fig.savefig(OUT_PDF, bbox_inches="tight", pad_inches=0.0)
-    fig.savefig(OUT_PNG, dpi=300, bbox_inches="tight", pad_inches=0.0)
+    # The tight bbox follows advance widths, and the panel-a ylabel spans the
+    # full height: at zero pad the italic f of $P_f$ overhangs the page by 1.5 pt.
+    fig.savefig(OUT_PDF, bbox_inches="tight", pad_inches=PAD_IN)
+    fig.savefig(OUT_PNG, dpi=300, bbox_inches="tight", pad_inches=PAD_IN)
     plt.close(fig)
 
     print(f"wrote {OUT_PDF}")

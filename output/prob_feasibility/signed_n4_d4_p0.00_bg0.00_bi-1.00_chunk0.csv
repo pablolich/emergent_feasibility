@@ -1,0 +1,2 @@
+ensemble,n,d,p,b_growth,b_inter,mu_growth,mu_inter,K,seed,probability,se,n_feasible,threads,seconds
+signed,4,4,0.0,0.0,-1.0,0.0,0.0,300,24300825,0.0,0.0,0,22,28.765031099319458

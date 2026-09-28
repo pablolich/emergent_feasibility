@@ -45,7 +45,7 @@ TITLES = {
     "taylor":    "Taylor variance",
     "sparse":    "Sparsity",
     "uniform":   "Uniform distribution",
-    "truncated": "Truncated (sign-restricted)",
+    "truncated": "Sign-restricted (competitive)",
 }
 
 # taylor/kss cells omit the `_p<P>` segment; truncated/uniform/sparse include

@@ -1,2 +1,2 @@
-ensemble,n,d,p,K,seed,probability,se,n_feasible,threads,seconds
-sparse,4,2,0.1,100,224280528,0.18,0.03841874542459709,18,16,19.978524923324585
+ensemble,n,d,p,b_growth,b_inter,mu_growth,mu_inter,s_growth,s_inter,K,seed,probability,se,n_feasible,threads,seconds
+sparse,4,2,0.1,0.0,0.0,0.0,0.0,1.0,1.0,100,224280528,0.13,0.03363034344160047,13,16,31.815897226333618

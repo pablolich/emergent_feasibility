@@ -1,11 +1,13 @@
 """Two-panel companion to the emergent-feasibility figure.
 
-(a) Observed vs predicted P_f scatter for the Taylor, sparse, and uniform
-    ensembles. "Predicted" is the KSS independence approximation
-    P_f ≈ 1 - (1 - 1/2^n)^(d^(n/2)); "observed" is the homotopy-continuation
-    Monte Carlo estimate from output/prob_feasibility.csv. Fill color
-    encodes n; marker shape encodes ensemble; sparse markers fade toward
-    white as p decreases.
+(a) Observed vs predicted P_f scatter for the five relaxations that keep the
+    transition: Taylor, sparse, uniform, positive growth rates with symmetric
+    interactions (r_i > 0), and interactions folded onto one sign but
+    recentred at zero (skewed). "Predicted" is the KSS independence
+    approximation P_f ≈ 1 - (1 - 1/2^n)^(d^(n/2)); "observed" is the
+    homotopy-continuation Monte Carlo estimate from
+    output/prob_feasibility.csv. Fill color encodes n; marker shape encodes
+    ensemble; sparse markers fade toward white as p decreases.
 
 (b) Monte Carlo P_f vs n for the truncated (sign-restricted) ensemble,
     with the dense KSS approximation overlaid as dashed reference per d.
@@ -49,7 +51,19 @@ taylor = df[df["ensemble"] == "taylor"].copy()
 sparse = df[(df["ensemble"] == "sparse") & df["p"].isin([0.1, 0.8])].copy()
 uniform = df[df["ensemble"] == "uniform"].copy()
 
-ns = sorted(set(taylor["n"]) | set(sparse["n"]) | set(uniform["n"]))
+# Sign-structure relaxations that KEEP the transition (R2.4 / R3.3). Both live
+# in the shared `signed` ensemble, so each is selected on its knob columns:
+#   growth : positive growth rates, symmetric interactions   (bg=1, bi=0)
+#   skew   : interactions folded onto one sign but recentred at zero and
+#            rescaled back onto E[a^2] = sigma^2               (quartet cell C4)
+signed = df[df["ensemble"] == "signed"].copy()
+signed["mu_inter"] = signed["mu_inter"].fillna(0.0)
+growth = signed[(signed["b_growth"] == 1.0) & (signed["b_inter"] == 0.0) &
+                (signed["mu_inter"] == 0.0)].copy()
+skew = signed[(signed["b_inter"] == -1.0) & (signed["mu_inter"] > 0.5)].copy()
+
+ns = sorted(set(taylor["n"]) | set(sparse["n"]) | set(uniform["n"])
+            | set(growth["n"]) | set(skew["n"]))
 n_min, n_max = int(min(ns)), int(max(ns))
 p_vals = sorted(sparse["p"].unique())
 
@@ -70,6 +84,8 @@ ENSEMBLE_EDGE = {
     "taylor":  "#E41A1C",
     "sparse":  "#4DAF4A",
     "uniform": "#377EB8",
+    "growth":  "#FF7F00",
+    "skew":    "#984EA3",
 }
 EDGE_LW = 0.3
 
@@ -129,7 +145,7 @@ axA.plot([0, 1], [0, 1], color="black", lw=0.7, ls="--", zorder=100)
 # Draw lowest n first, highest n on top: zorder rises with n across all
 # ensembles, so the high-n markers (brightest cividis) sit in front.
 Z_BASE = 10
-for n_val in sorted(set(taylor["n"]).union(sparse["n"]).union(uniform["n"])):
+for n_val in ns:
     z = Z_BASE + int(n_val)
     sub_t = taylor[taylor["n"] == n_val]
     if not sub_t.empty:
@@ -151,6 +167,20 @@ for n_val in sorted(set(taylor["n"]).union(sparse["n"]).union(uniform["n"])):
                     marker="*", s=MARKER_S * 1.6,
                     c=[n_color(n_val)] * len(sub_u),
                     edgecolors=ENSEMBLE_EDGE["uniform"], linewidths=EDGE_LW,
+                    zorder=z)
+    sub_g = growth[growth["n"] == n_val]
+    if not sub_g.empty:
+        axA.scatter(sub_g["probability"], sub_g["predicted"],
+                    marker="s", s=MARKER_S * 0.8,
+                    c=[n_color(n_val)] * len(sub_g),
+                    edgecolors=ENSEMBLE_EDGE["growth"], linewidths=EDGE_LW,
+                    zorder=z)
+    sub_k = skew[skew["n"] == n_val]
+    if not sub_k.empty:
+        axA.scatter(sub_k["probability"], sub_k["predicted"],
+                    marker="o", s=MARKER_S * 0.85,
+                    c=[n_color(n_val)] * len(sub_k),
+                    edgecolors=ENSEMBLE_EDGE["skew"], linewidths=EDGE_LW,
                     zorder=z)
 
 axA.set_xlim(0.0, 1.0)
@@ -189,9 +219,17 @@ shape_handles = [
     Line2D([0], [0], marker="*", color="none",
            markerfacecolor=ref_color, markeredgecolor=ENSEMBLE_EDGE["uniform"],
            markeredgewidth=EDGE_LW, markersize=LEG_MS_STAR, label="uniform"),
+    Line2D([0], [0], marker="s", color="none",
+           markerfacecolor=ref_color, markeredgecolor=ENSEMBLE_EDGE["growth"],
+           markeredgewidth=EDGE_LW, markersize=LEG_MS * 0.9,
+           label=r"$r_i > 0$"),
+    Line2D([0], [0], marker="o", color="none",
+           markerfacecolor=ref_color, markeredgecolor=ENSEMBLE_EDGE["skew"],
+           markeredgewidth=EDGE_LW, markersize=LEG_MS * 0.92,
+           label="skewed"),
 ]
 leg_shape = axA.legend(handles=shape_handles, frameon=False,
-                       fontsize=LEGEND_FS, loc="upper left",
+                       fontsize=LEGEND_FS, loc="lower right",
                        handlelength=1.0, handletextpad=0.25,
                        borderpad=0.15, labelspacing=0.15)
 axA.add_artist(leg_shape)
@@ -207,7 +245,7 @@ p_handles = [
     for p in p_vals
 ]
 axA.legend(handles=p_handles, frameon=False, fontsize=LEGEND_FS,
-           loc="lower right", handlelength=1.0, handletextpad=0.25,
+           loc="upper left", handlelength=1.0, handletextpad=0.25,
            borderpad=0.15, labelspacing=0.15,
            title="sparsity", title_fontsize=LEGEND_FS)
 
@@ -268,5 +306,6 @@ fig.savefig(PDF, bbox_inches="tight", pad_inches=0.0)
 fig.savefig(PNG, dpi=300, bbox_inches="tight", pad_inches=0.0)
 print(f"wrote {PDF}")
 print(f"wrote {PNG}")
-print(f"  obs_vs_pred rows: taylor={len(taylor)} sparse={len(sparse)} uniform={len(uniform)}")
+print(f"  obs_vs_pred rows: taylor={len(taylor)} sparse={len(sparse)} "
+      f"uniform={len(uniform)} growth={len(growth)} skew={len(skew)}")
 print(f"  truncated cells: {len(trunc_agg)} (n={NS_TRUNC}, d={D_VALUES})")
