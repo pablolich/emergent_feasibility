@@ -264,18 +264,6 @@ julia --project=. scripts/merge_selfreg.jl
 julia --project=. scripts/pf_vs_pstab.jl
 ```
 
-### SLURM (Midway3)
-
-The `.sbatch` files set `--account=pi-salesina --partition=caslake`
-for UChicago RCC. Edit those if running elsewhere.
-
-```bash
-# Full feasibility sweep: 10080 array tasks, ~3780 effective
-sbatch scripts/sweep_prob_feasibility.sbatch                          # K=1000
-K=2000 CHUNKS_PER_CELL=20 sbatch scripts/sweep_prob_feasibility.sbatch # finer
-julia --project=. scripts/merge_prob_feasibility.jl                   # after
-```
-
 ## Public API
 
 Re-exported from `RandomZooHOI`:
